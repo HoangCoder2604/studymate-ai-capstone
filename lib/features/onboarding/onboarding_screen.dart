@@ -25,12 +25,20 @@ class OnboardingScreen extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('StudyMate AI',
-                        style: TextStyle(
-                            fontSize: 22, fontWeight: FontWeight.w800)),
-                    Text('Người bạn đồng hành học tập thông minh',
-                        style: TextStyle(
-                            color: AppTheme.textSecondary, fontSize: 13)),
+                    Text(
+                      'StudyMate AI',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Người bạn đồng hành học tập thông minh',
+                      style: TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -86,7 +94,8 @@ class OnboardingGoalsScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingGoalsScreenState extends ConsumerState<OnboardingGoalsScreen> {
-  String _selectedGoal = 'Ôn thi & Nâng cao GPA';
+  late String _selectedGoal = ref.read(userProfileProvider).goal;
+  bool _savingGoal = false;
 
   final _goals = const [
     {
@@ -147,12 +156,29 @@ class _OnboardingGoalsScreenState extends ConsumerState<OnboardingGoalsScreen> {
             const Spacer(),
             FigmaPrimaryButton(
               label: 'Tiếp tục',
-              onPressed: () {
-                ref
-                    .read(userProfileProvider.notifier)
-                    .updateProfile(goal: _selectedGoal);
-                context.push('/onboarding-interests');
-              },
+              onPressed: _savingGoal
+                  ? null
+                  : () async {
+                      setState(() => _savingGoal = true);
+                      try {
+                        await ref
+                            .read(userProfileProvider.notifier)
+                            .updateProfile(goal: _selectedGoal);
+                        if (context.mounted) {
+                          context.push('/onboarding-interests');
+                        }
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Không lưu được mục tiêu học tập.'),
+                            ),
+                          );
+                        }
+                      } finally {
+                        if (mounted) setState(() => _savingGoal = false);
+                      }
+                    },
             ),
           ],
         ),
@@ -175,10 +201,19 @@ class _OnboardingInterestsScreenState
   final Set<String> _selected = {'Công nghệ & Lập trình', 'Toán & Khoa học'};
 
   final _topics = const [
-    {'title': 'Công nghệ & Lập trình', 'sub': 'Python, Flutter, AI, Cơ sở dữ liệu'},
+    {
+      'title': 'Công nghệ & Lập trình',
+      'sub': 'Python, Flutter, AI, Cơ sở dữ liệu',
+    },
     {'title': 'Toán & Khoa học', 'sub': 'Giải tích, Đại số, Xác suất thống kê'},
-    {'title': 'Ngoại ngữ & Kỹ năng', 'sub': 'Tiếng Anh học thuật, IELTS, TOEIC'},
-    {'title': 'Kinh doanh & Quản trị', 'sub': 'Kinh tế vi mô, Marketing, Quản lý dự án'},
+    {
+      'title': 'Ngoại ngữ & Kỹ năng',
+      'sub': 'Tiếng Anh học thuật, IELTS, TOEIC',
+    },
+    {
+      'title': 'Kinh doanh & Quản trị',
+      'sub': 'Kinh tế vi mô, Marketing, Quản lý dự án',
+    },
   ];
 
   @override
@@ -205,16 +240,19 @@ class _OnboardingInterestsScreenState
                 padding: const EdgeInsets.only(bottom: 10),
                 child: FigmaSectionCard(
                   badge: active ? 'Đã chọn' : 'Lĩnh vực',
-                  badgeColor:
-                      active ? AppTheme.accentTeal : AppTheme.textSecondary,
+                  badgeColor: active
+                      ? AppTheme.accentTeal
+                      : AppTheme.textSecondary,
                   title: title,
                   subtitle: t['sub']!,
-                  borderColor:
-                      active ? AppTheme.accentTeal : AppTheme.borderDark,
+                  borderColor: active
+                      ? AppTheme.accentTeal
+                      : AppTheme.borderDark,
                   trailing: Icon(
                     active ? Icons.check_circle : Icons.circle_outlined,
-                    color:
-                        active ? AppTheme.accentTeal : AppTheme.textSecondary,
+                    color: active
+                        ? AppTheme.accentTeal
+                        : AppTheme.textSecondary,
                   ),
                   onTap: () {
                     setState(() {
@@ -233,11 +271,11 @@ class _OnboardingInterestsScreenState
               label: 'Hoàn tất thiết lập',
               color: AppTheme.accentTeal,
               textColor: Colors.black,
-              onPressed: () {
-                ref
+              onPressed: () async {
+                await ref
                     .read(userProfileProvider.notifier)
                     .updateProfile(interests: _selected.toList());
-                context.go('/login');
+                if (context.mounted) context.go('/login');
               },
             ),
           ],

@@ -15,11 +15,23 @@ import '../../features/profile/profile_screen.dart';
 import '../../features/quiz/quiz_screens.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/subjects/notes_screens.dart';
+import '../../features/subjects/note_conflict_screen.dart';
 import '../../features/subjects/subjects_screen.dart';
 import '../theme/app_theme.dart';
 
-final appRouter = GoRouter(
-  initialLocation: '/splash',
+final appRouter = createAppRouter();
+
+GoRouter createAppRouter({
+  String initialLocation = '/splash',
+  bool authOnly = false,
+}) => GoRouter(
+  initialLocation: initialLocation,
+  overridePlatformDefaultLocation: authOnly,
+  redirect: (_, state) {
+    if (!authOnly) return null;
+    const publicRoutes = {'/login', '/forgot-password'};
+    return publicRoutes.contains(state.uri.path) ? null : '/login';
+  },
   errorBuilder: (context, state) => Scaffold(
     backgroundColor: AppTheme.bgDark,
     body: Center(
@@ -33,17 +45,18 @@ final appRouter = GoRouter(
     GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
     GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingScreen()),
     GoRoute(
-        path: '/onboarding-goals',
-        builder: (_, __) => const OnboardingGoalsScreen()),
+      path: '/onboarding-goals',
+      builder: (_, __) => const OnboardingGoalsScreen(),
+    ),
     GoRoute(
-        path: '/onboarding-interests',
-        builder: (_, __) => const OnboardingInterestsScreen()),
+      path: '/onboarding-interests',
+      builder: (_, __) => const OnboardingInterestsScreen(),
+    ),
     GoRoute(path: '/login', builder: (_, __) => const AuthScreen()),
     GoRoute(
-        path: '/forgot-password',
-        builder: (_, __) => const ForgotPasswordScreen()),
-    GoRoute(
-        path: '/verify-email', builder: (_, __) => const VerifyEmailScreen()),
+      path: '/forgot-password',
+      builder: (_, __) => const AuthScreen(resetPassword: true),
+    ),
     ShellRoute(
       builder: (context, state, child) => MainShell(child: child),
       routes: [
@@ -54,11 +67,13 @@ final appRouter = GoRouter(
       ],
     ),
     GoRoute(
-        path: '/global-search',
-        builder: (_, __) => const GlobalSearchScreen()),
+      path: '/global-search',
+      builder: (_, __) => const GlobalSearchScreen(),
+    ),
     GoRoute(
-        path: '/notifications',
-        builder: (_, __) => const NotificationsScreen()),
+      path: '/notifications',
+      builder: (_, __) => const NotificationsScreen(),
+    ),
     GoRoute(
       path: '/subject-detail/:id',
       builder: (_, state) {
@@ -76,8 +91,9 @@ final appRouter = GoRouter(
       },
     ),
     GoRoute(
-        path: '/notes-library',
-        builder: (_, __) => const NotesLibraryScreen()),
+      path: '/notes-library',
+      builder: (_, __) => const NotesLibraryScreen(),
+    ),
     GoRoute(
       path: '/note-detail/:id',
       builder: (_, state) {
@@ -95,6 +111,13 @@ final appRouter = GoRouter(
       },
     ),
     GoRoute(
+      path: '/note-conflict/:originalId/:copyId',
+      builder: (_, state) => NoteConflictScreen(
+        originalId: state.pathParameters['originalId']!,
+        copyId: state.pathParameters['copyId']!,
+      ),
+    ),
+    GoRoute(
       path: '/note-editor',
       builder: (_, state) {
         final subjectId = state.uri.queryParameters['subjectId'];
@@ -104,15 +127,18 @@ final appRouter = GoRouter(
             final subject = subjectId == null
                 ? null
                 : ref
-                    .watch(subjectsProvider)
-                    .where((s) => s.id == subjectId)
-                    .firstOrNull;
+                      .watch(subjectsProvider)
+                      .where((s) => s.id == subjectId)
+                      .firstOrNull;
             final existingNote = noteId == null
                 ? null
                 : ref
-                    .watch(notesProvider)
-                    .where((n) => n.id == noteId)
-                    .firstOrNull;
+                      .watch(notesProvider)
+                      .where((n) => n.id == noteId)
+                      .firstOrNull;
+            if (noteId != null && existingNote == null) {
+              return const _NotFoundFallback(message: 'Không tìm thấy ghi chú');
+            }
             return NoteEditorScreen(
               subject: subject,
               existingNote: existingNote,
@@ -130,83 +156,89 @@ final appRouter = GoRouter(
             final initialNote = noteId == null
                 ? null
                 : ref
-                    .watch(notesProvider)
-                    .where((n) => n.id == noteId)
-                    .firstOrNull;
+                      .watch(notesProvider)
+                      .where((n) => n.id == noteId)
+                      .firstOrNull;
             return AiGeneratorScreen(initialNote: initialNote);
           },
         );
       },
     ),
     GoRoute(
-      path: '/quiz-intro',
-      builder: (_, __) => Consumer(
-        builder: (context, ref, _) {
-          final session = ref.watch(activeQuizSessionProvider);
-          if (session == null) {
-            return const _NotFoundFallback(
-                message: 'Chưa có phiên bài kiểm tra nào được khởi tạo');
-          }
-          return QuizIntroScreen(session: session);
-        },
+      path: '/quiz-intro/:id',
+      builder: (_, state) => Consumer(
+        builder: (_, ref, __) => _localQuizPage(
+          ref.watch(savedQuizProvider(state.pathParameters['id']!)),
+          'Không tìm thấy bộ câu hỏi',
+          (quiz) => QuizIntroScreen(session: quiz),
+        ),
       ),
     ),
     GoRoute(
-      path: '/quiz',
-      builder: (_, __) => Consumer(
-        builder: (context, ref, _) {
-          final session = ref.watch(activeQuizSessionProvider);
-          if (session == null) {
-            return const _NotFoundFallback(
-                message: 'Phiên làm bài đã hết hạn');
-          }
-          return QuizScreen(
-            title: session.title,
-            subjectName: session.subjectName,
-            questions: session.questions,
-          );
-        },
+      path: '/quiz/:id',
+      builder: (_, state) => Consumer(
+        builder: (_, ref, __) => _localQuizPage(
+          ref.watch(savedQuizProvider(state.pathParameters['id']!)),
+          'Không tìm thấy bộ câu hỏi',
+          (quiz) => QuizScreen(key: ValueKey(quiz.id), quiz: quiz),
+        ),
       ),
     ),
     GoRoute(
       path: '/quiz-result/:id',
+      builder: (_, state) => Consumer(
+        builder: (_, ref, __) => _localQuizPage(
+          ref.watch(quizAttemptProvider(state.pathParameters['id']!)),
+          'Không tìm thấy kết quả bài làm',
+          (result) => QuizResultScreen(result: result),
+        ),
+      ),
+    ),
+    GoRoute(
+      path: '/flashcards',
+      builder: (_, __) => const FlashcardDeckScreen(),
+    ),
+    GoRoute(
+      path: '/flashcard-study',
       builder: (_, state) {
-        final id = state.pathParameters['id']!;
-        return Consumer(
-          builder: (context, ref, _) {
-            final result = ref
-                .watch(quizHistoryProvider)
-                .where((r) => r.id == id)
-                .firstOrNull;
-            if (result == null) {
-              return const _NotFoundFallback(
-                  message: 'Không tìm thấy kết quả bài làm');
-            }
-            return QuizResultScreen(result: result);
-          },
-        );
+        return FlashcardStudyScreen(cardId: state.uri.queryParameters['id']);
       },
     ),
     GoRoute(
-        path: '/flashcards', builder: (_, __) => const FlashcardDeckScreen()),
-    GoRoute(
-        path: '/flashcard-study',
-        builder: (_, __) => const FlashcardStudyScreen()),
-    GoRoute(
-        path: '/flashcard-create',
-        builder: (_, __) => const FlashcardCreateScreen()),
+      path: '/flashcard-create',
+      builder: (_, __) => const FlashcardCreateScreen(),
+    ),
     GoRoute(path: '/vocab', builder: (_, __) => const AcademicVocabScreen()),
     GoRoute(path: '/ai-chat', builder: (_, __) => const AiTutorChatScreen()),
     GoRoute(
-        path: '/ai-answer-detail',
-        builder: (_, __) => const AiAnswerDetailScreen()),
+      path: '/ai-answer-detail',
+      builder: (_, __) => const AiAnswerDetailScreen(),
+    ),
     GoRoute(path: '/ai-summary', builder: (_, __) => const AiSummaryScreen()),
     GoRoute(path: '/pomodoro', builder: (_, __) => const PomodoroScreen()),
     GoRoute(
-        path: '/tasks',
-        builder: (_, __) => const StudyTasksAndScheduleScreen()),
+      path: '/tasks',
+      builder: (_, __) => const StudyTasksAndScheduleScreen(),
+    ),
   ],
 );
+
+Widget _localQuizPage<T>(
+  AsyncValue<T?> value,
+  String missingMessage,
+  Widget Function(T) buildPage,
+) {
+  return value.when(
+    data: (data) => data == null
+        ? _NotFoundFallback(message: missingMessage)
+        : buildPage(data),
+    loading: () =>
+        const Scaffold(body: Center(child: CircularProgressIndicator())),
+    error: (_, __) => const _NotFoundFallback(
+      message: 'Không đọc được dữ liệu bài kiểm tra.',
+    ),
+  );
+}
 
 class _NotFoundFallback extends StatelessWidget {
   final String message;
@@ -265,21 +297,25 @@ class MainShell extends StatelessWidget {
         },
         destinations: const [
           NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Trang chủ'),
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Trang chủ',
+          ),
           NavigationDestination(
-              icon: Icon(Icons.folder_outlined),
-              selectedIcon: Icon(Icons.folder_rounded),
-              label: 'Môn học'),
+            icon: Icon(Icons.folder_outlined),
+            selectedIcon: Icon(Icons.folder_rounded),
+            label: 'Môn học',
+          ),
           NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
-              selectedIcon: Icon(Icons.bar_chart_rounded),
-              label: 'Lịch sử'),
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart_rounded),
+            label: 'Lịch sử',
+          ),
           NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Cá nhân'),
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Cá nhân',
+          ),
         ],
       ),
     );

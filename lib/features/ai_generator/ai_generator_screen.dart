@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/figma_scaffold.dart';
 import '../../data/providers/study_providers.dart';
+import '../../data/repositories/study_repository.dart';
 import '../../domain/models/study_models.dart';
 
 class AiGeneratorScreen extends ConsumerStatefulWidget {
@@ -15,7 +16,7 @@ class AiGeneratorScreen extends ConsumerStatefulWidget {
 }
 
 class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
-  NoteModel? _selectedNote;
+  String? _selectedNoteId;
   int _count = 5;
   DifficultyLevel _difficulty = DifficultyLevel.medium;
   bool _isStreaming = false;
@@ -24,42 +25,56 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
   @override
   void initState() {
     super.initState();
-    final notes = ref.read(notesProvider);
-    _selectedNote =
-        widget.initialNote ?? (notes.isNotEmpty ? notes.first : null);
+    _selectedNoteId = widget.initialNote?.id;
   }
 
+  NoteModel? _selectedNote(List<NoteModel> notes) =>
+      notes.where((note) => note.id == _selectedNoteId).firstOrNull ??
+      notes.firstOrNull;
+
   Future<void> _generate() async {
-    if (_selectedNote == null) return;
+    final note = _selectedNote(ref.read(notesProvider));
+    if (note == null || _isStreaming) return;
     setState(() {
       _isStreaming = true;
       _streamLogs.clear();
     });
 
-    await for (final log in AiStudyService.streamGenerateQuestions(
-        _selectedNote!, _count, _difficulty)) {
+    try {
+      await for (final log in AiStudyService.streamGenerateQuestions(
+        note,
+        _count,
+        _difficulty,
+      )) {
+        if (!mounted) return;
+        setState(() => _streamLogs.add(log));
+      }
       if (!mounted) return;
-      setState(() => _streamLogs.add(log));
+      final id = await ref
+          .read(studyRepositoryProvider)
+          .saveQuiz(
+            title: note.title,
+            subjectName: note.subjectName,
+            subjectId: note.subjectId,
+            difficulty: _difficulty.label,
+            questions: AiStudyService.buildQuestionsFromNote(note, _count),
+          );
+      if (mounted) context.push('/quiz-intro/$id');
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không tạo và lưu được bộ câu hỏi.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isStreaming = false);
     }
-
-    if (!mounted) return;
-    final questions =
-        AiStudyService.buildQuestionsFromNote(_selectedNote!, _count);
-
-    ref.read(activeQuizSessionProvider.notifier).state = ActiveQuizSession(
-      title: _selectedNote!.title,
-      subjectName: _selectedNote!.subjectName,
-      difficulty: _difficulty.label,
-      questions: questions,
-    );
-
-    setState(() => _isStreaming = false);
-    context.push('/quiz-intro');
   }
 
   @override
   Widget build(BuildContext context) {
     final notes = ref.watch(notesProvider);
+    final selectedNote = _selectedNote(notes);
 
     return FigmaScaffold(
       appBar: AppBar(title: const Text('AI tạo câu hỏi trắc nghiệm')),
@@ -73,28 +88,36 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
                 'Chọn ghi chú nguồn, số lượng 5–10 câu và mức độ thử thách.',
           ),
           const SizedBox(height: 20),
-          const Text('1. Chọn ghi chú nguồn',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          const Text(
+            '1. Chọn ghi chú nguồn',
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          ),
           const SizedBox(height: 8),
-          DropdownButtonFormField<NoteModel>(
-            value: _selectedNote,
+          DropdownButtonFormField<String>(
+            initialValue: selectedNote?.id,
             dropdownColor: AppTheme.cardDark,
             items: notes
-                .map((n) => DropdownMenuItem(value: n, child: Text(n.title)))
+                .map((n) => DropdownMenuItem(value: n.id, child: Text(n.title)))
                 .toList(),
-            onChanged:
-                _isStreaming ? null : (v) => setState(() => _selectedNote = v),
+            onChanged: _isStreaming
+                ? null
+                : (v) => setState(() => _selectedNoteId = v),
           ),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('2. Số lượng câu hỏi (5–10 câu)',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-              Text('$_count câu',
-                  style: const TextStyle(
-                      color: AppTheme.primaryPurple,
-                      fontWeight: FontWeight.w800)),
+              const Text(
+                '2. Số lượng câu hỏi (5–10 câu)',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              ),
+              Text(
+                '$_count câu',
+                style: const TextStyle(
+                  color: AppTheme.primaryPurple,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ],
           ),
           Slider(
@@ -103,12 +126,15 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
             max: 10,
             divisions: 5,
             activeColor: AppTheme.primaryPurple,
-            onChanged:
-                _isStreaming ? null : (v) => setState(() => _count = v.round()),
+            onChanged: _isStreaming
+                ? null
+                : (v) => setState(() => _count = v.round()),
           ),
           const SizedBox(height: 12),
-          const Text('3. Độ khó câu hỏi',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          const Text(
+            '3. Độ khó câu hỏi',
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          ),
           const SizedBox(height: 10),
           Row(
             children: DifficultyLevel.values.map((level) {
@@ -131,10 +157,11 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
           ),
           const SizedBox(height: 24),
           FigmaPrimaryButton(
-            label:
-                _isStreaming ? 'AI đang tạo câu hỏi...' : 'Tạo câu hỏi bằng AI',
+            label: _isStreaming
+                ? 'AI đang tạo câu hỏi...'
+                : 'Tạo câu hỏi bằng AI',
             icon: Icons.auto_awesome,
-            onPressed: _isStreaming ? null : _generate,
+            onPressed: _isStreaming || selectedNote == null ? null : _generate,
           ),
           if (_streamLogs.isNotEmpty) ...[
             const SizedBox(height: 24),
@@ -143,8 +170,9 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
               decoration: BoxDecoration(
                 color: AppTheme.cardDark,
                 borderRadius: BorderRadius.circular(16),
-                border:
-                    Border.all(color: AppTheme.primaryPurple.withOpacity(0.5)),
+                border: Border.all(
+                  color: AppTheme.primaryPurple.withOpacity(0.5),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,12 +191,18 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
                         children: [
-                          const Icon(Icons.check_circle,
-                              color: AppTheme.accentTeal, size: 16),
+                          const Icon(
+                            Icons.check_circle,
+                            color: AppTheme.accentTeal,
+                            size: 16,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
-                              child: Text(log,
-                                  style: const TextStyle(fontSize: 13))),
+                            child: Text(
+                              log,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
                         ],
                       ),
                     ),

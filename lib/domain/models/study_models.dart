@@ -53,6 +53,8 @@ class NoteModel {
   final String keyTakeaway;
   final DateTime updatedAt;
   final bool isSynced;
+  final String? cloudVersion;
+  final String? conflictOf;
 
   NoteModel({
     required this.id,
@@ -63,6 +65,8 @@ class NoteModel {
     required this.keyTakeaway,
     required this.updatedAt,
     this.isSynced = true,
+    this.cloudVersion,
+    this.conflictOf,
   });
 
   NoteModel copyWith({
@@ -81,6 +85,8 @@ class NoteModel {
       keyTakeaway: keyTakeaway ?? this.keyTakeaway,
       updatedAt: updatedAt ?? this.updatedAt,
       isSynced: isSynced ?? this.isSynced,
+      cloudVersion: cloudVersion,
+      conflictOf: conflictOf,
     );
   }
 }
@@ -101,10 +107,27 @@ class QuestionModel {
   });
 }
 
+class SavedQuiz {
+  final String id;
+  final String title;
+  final String subjectName;
+  final String difficulty;
+  final List<QuestionModel> questions;
+
+  SavedQuiz({
+    required this.id,
+    required this.title,
+    required this.subjectName,
+    required this.difficulty,
+    required this.questions,
+  });
+}
+
 class QuizResultModel {
   final String id;
   final String quizTitle;
   final String subjectName;
+  final String? subjectId;
   final int score;
   final int totalQuestions;
   final int durationSeconds;
@@ -116,6 +139,7 @@ class QuizResultModel {
     required this.id,
     required this.quizTitle,
     required this.subjectName,
+    this.subjectId,
     required this.score,
     required this.totalQuestions,
     required this.durationSeconds,
@@ -188,10 +212,10 @@ class AppNotificationItem {
   });
 
   AppNotificationItem copyWith({bool? isRead}) => AppNotificationItem(
-        id: id,
-        badge: badge,
-        title: title,
-        subtitle: subtitle,
-        isRead: isRead ?? this.isRead,
-      );
+    id: id,
+    badge: badge,
+    title: title,
+    subtitle: subtitle,
+    isRead: isRead ?? this.isRead,
+  );
 }

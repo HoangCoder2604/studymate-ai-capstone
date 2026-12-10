@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
   static const Color bgDark = Color(0xFF0B0F1A);
@@ -27,8 +26,11 @@ class AppTheme {
         secondary: accentTeal,
         surface: cardDark,
       ),
-      textTheme: GoogleFonts.plusJakartaSansTextTheme(ThemeData.dark().textTheme)
-          .apply(bodyColor: textPrimary, displayColor: textPrimary),
+      textTheme: ThemeData.dark().textTheme.apply(
+            fontFamily: 'Plus Jakarta Sans',
+            bodyColor: textPrimary,
+            displayColor: textPrimary,
+          ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,

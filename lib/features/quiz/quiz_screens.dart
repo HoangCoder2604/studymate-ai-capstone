@@ -2,14 +2,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/figma_scaffold.dart';
-import '../../data/providers/study_providers.dart';
+import '../../data/repositories/study_repository.dart';
 import '../../domain/models/study_models.dart';
 
 // Frame Figma: Hướng dẫn trước khi làm bài trắc nghiệm
 class QuizIntroScreen extends StatelessWidget {
-  final ActiveQuizSession session;
+  final SavedQuiz session;
   const QuizIntroScreen({super.key, required this.session});
 
   @override
@@ -50,7 +51,7 @@ class QuizIntroScreen extends StatelessWidget {
               label: 'Bắt đầu làm bài',
               color: AppTheme.accentAmber,
               textColor: Colors.black,
-              onPressed: () => context.pushReplacement('/quiz'),
+              onPressed: () => context.pushReplacement('/quiz/${session.id}'),
             ),
           ],
         ),
@@ -61,16 +62,9 @@ class QuizIntroScreen extends StatelessWidget {
 
 // Frame Figma: Câu hỏi 1..N + Tạm dừng bài trắc nghiệm
 class QuizScreen extends ConsumerStatefulWidget {
-  final String title;
-  final String subjectName;
-  final List<QuestionModel> questions;
+  final SavedQuiz quiz;
 
-  const QuizScreen({
-    super.key,
-    required this.title,
-    required this.subjectName,
-    required this.questions,
-  });
+  const QuizScreen({super.key, required this.quiz});
 
   @override
   ConsumerState<QuizScreen> createState() => _QuizScreenState();
@@ -80,14 +74,16 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
   int _index = 0;
   int _elapsedSeconds = 0;
   bool _paused = false;
+  bool _saving = false;
   Timer? _timer;
   final Map<int, int> _answers = {};
+  final _attemptId = const Uuid().v4();
 
   @override
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!_paused && mounted) {
+      if (!_paused && !_saving && mounted) {
         setState(() => _elapsedSeconds++);
       }
     });
@@ -113,11 +109,13 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Tạm dừng bài trắc nghiệm',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const Text(
+              'Tạm dừng bài trắc nghiệm',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 8),
             Text(
-              'Nghỉ một chút nhé! Bạn đã hoàn thành ${_answers.length}/${widget.questions.length} câu.',
+              'Nghỉ một chút nhé! Bạn đã hoàn thành ${_answers.length}/${widget.quiz.questions.length} câu.',
               style: const TextStyle(color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 20),
@@ -145,41 +143,57 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     );
   }
 
-  void _finish() {
-    _timer?.cancel();
+  Future<void> _finish() async {
+    if (_saving) return;
+    final quiz = widget.quiz;
+    setState(() => _saving = true);
     int score = 0;
-    for (int i = 0; i < widget.questions.length; i++) {
-      if (_answers[i] == widget.questions[i].correctIndex) score++;
+    for (int i = 0; i < quiz.questions.length; i++) {
+      if (_answers[i] == quiz.questions[i].correctIndex) score++;
     }
     final result = QuizResultModel(
-      id: 'res_${DateTime.now().millisecondsSinceEpoch}',
-      quizTitle: widget.title,
-      subjectName: widget.subjectName,
+      id: _attemptId,
+      quizTitle: quiz.title,
+      subjectName: quiz.subjectName,
       score: score,
-      totalQuestions: widget.questions.length,
+      totalQuestions: quiz.questions.length,
       durationSeconds: _elapsedSeconds,
       completedAt: DateTime.now(),
-      questions: widget.questions,
+      questions: quiz.questions,
       userAnswers: Map.from(_answers),
     );
-    ref.read(quizHistoryProvider.notifier).addResult(result);
-    context.pushReplacement('/quiz-result/${result.id}');
+    try {
+      await ref.read(studyRepositoryProvider).saveAttempt(quiz.id, result);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không lưu được kết quả. Hãy thử lại.')),
+      );
+      return;
+    }
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      context.pushReplacement('/quiz-result/${result.id}');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final q = widget.questions[_index];
-    final progress = (_index + 1) / widget.questions.length;
+    final questions = widget.quiz.questions;
+    final q = questions[_index];
+    final progress = (_index + 1) / questions.length;
 
     return FigmaScaffold(
       orbColor: AppTheme.accentAmber,
       appBar: AppBar(
-        title: Text('Câu hỏi ${_index + 1} / ${widget.questions.length}'),
+        title: Text('Câu hỏi ${_index + 1} / ${questions.length}'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.pause_circle_outline_rounded,
-                color: AppTheme.accentAmber),
-            onPressed: _showPauseSheet,
+            icon: const Icon(
+              Icons.pause_circle_outline_rounded,
+              color: AppTheme.accentAmber,
+            ),
+            onPressed: _saving ? null : _showPauseSheet,
           ),
         ],
       ),
@@ -210,7 +224,9 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: InkWell(
-                  onTap: () => setState(() => _answers[_index] = optIdx),
+                  onTap: _saving
+                      ? null
+                      : () => setState(() => _answers[_index] = optIdx),
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
                     padding: const EdgeInsets.all(14),
@@ -243,8 +259,10 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(q.options[optIdx],
-                              style: const TextStyle(fontSize: 14)),
+                          child: Text(
+                            q.options[optIdx],
+                            style: const TextStyle(fontSize: 14),
+                          ),
                         ),
                       ],
                     ),
@@ -254,15 +272,17 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             }),
             const Spacer(),
             FigmaPrimaryButton(
-              label: _index < widget.questions.length - 1
+              label: _saving
+                  ? 'Đang lưu kết quả…'
+                  : _index < questions.length - 1
                   ? 'Câu tiếp theo'
                   : 'Hoàn tất & Xem kết quả',
               color: AppTheme.accentAmber,
               textColor: Colors.black,
-              onPressed: _answers[_index] == null
+              onPressed: _saving || _answers[_index] == null
                   ? null
                   : () {
-                      if (_index < widget.questions.length - 1) {
+                      if (_index < questions.length - 1) {
                         setState(() => _index++);
                       } else {
                         _finish();
@@ -296,7 +316,8 @@ class QuizResultScreen extends StatelessWidget {
           const SizedBox(height: 16),
           FigmaHeroBanner(
             badge: 'Kết quả tổng hợp',
-            title: '$percent% — ${result.score}/${result.totalQuestions} câu đúng',
+            title:
+                '$percent% — ${result.score}/${result.totalQuestions} câu đúng',
             subtitle:
                 'Thời gian hoàn thành: ${result.durationSeconds} giây • Đã lưu vào lịch sử học tập.',
           ),
@@ -315,7 +336,9 @@ class QuizResultScreen extends StatelessWidget {
                 badge: correct
                     ? 'Câu ${i + 1} • Chính xác'
                     : 'Câu ${i + 1} • Cần ôn lại',
-                badgeColor: correct ? AppTheme.accentTeal : AppTheme.accentAmber,
+                badgeColor: correct
+                    ? AppTheme.accentTeal
+                    : AppTheme.accentAmber,
                 title: q.questionText,
                 subtitle:
                     'Đáp án đúng: ${q.options[q.correctIndex]}\nGiải thích: ${q.explanation}',

@@ -1,93 +1,461 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
 import '../../domain/models/study_models.dart';
+import '../local/study_database.dart';
+
+final studyDatabaseProvider = Provider<StudyDatabase>((ref) {
+  final database = StudyDatabase();
+  ref.onDispose(() => unawaited(database.close()));
+  return database;
+});
+
+final studyRepositoryProvider = Provider<StudyRepository>((ref) {
+  return StudyRepository(ref.watch(studyDatabaseProvider));
+});
 
 class StudyRepository {
-  final List<SubjectModel> _subjects = [
-    SubjectModel(
-      id: 'py',
-      name: 'Lập trình Python',
-      subtitle: '12 ghi chú • 4 bộ câu hỏi',
-      noteCount: 12,
-    ),
-    SubjectModel(
-      id: 'math',
-      name: 'Toán cao cấp',
-      subtitle: '8 ghi chú • 2 bộ câu hỏi',
-      noteCount: 8,
-    ),
-    SubjectModel(
-      id: 'dsa',
-      name: 'Cấu trúc dữ liệu',
-      subtitle: '15 ghi chú • 6 bộ câu hỏi',
-      noteCount: 15,
-    ),
-    SubjectModel(
-      id: 'eng',
-      name: 'Tiếng Anh',
-      subtitle: '10 ghi chú • 3 bộ câu hỏi',
-      noteCount: 10,
-    ),
-  ];
+  StudyRepository(this._database);
 
-  final List<NoteModel> _notes = [
-    NoteModel(
-      id: 'n1',
-      subjectId: 'py',
-      subjectName: 'Lập trình Python',
-      title: 'Vòng lặp và câu điều kiện',
-      content:
-          'Vòng lặp for dùng để duyệt qua các phần tử của chuỗi, danh sách (list), tuple hoặc range(). '
-          'Vòng lặp while tiếp tục thực thi khối lệnh chừng nào điều kiện kiểm tra còn đúng (True). '
-          'Câu lệnh break dùng để thoát ngay khỏi vòng lặp, trong khi continue bỏ qua lần lặp hiện tại.',
-      isSynced: true,
-    ),
-    NoteModel(
-      id: 'n2',
-      subjectId: 'py',
-      subjectName: 'Lập trình Python',
-      title: 'Sự khác biệt giữa List và Tuple',
-      content:
-          'List là cấu trúc dữ liệu linh hoạt (mutable), cho phép thêm, sửa, xóa phần tử sau khi khởi tạo bằng cặp ngoặc vuông []. '
-          'Tuple là bất biến (immutable), sử dụng ngoặc tròn () và tối ưu bộ nhớ hơn.',
-      isSynced: false,
-    ),
-  ];
+  final StudyDatabase _database;
+  static const _uuid = Uuid();
 
-  final List<QuizResultModel> _history = [];
-
-  List<SubjectModel> getSubjects() => List.unmodifiable(_subjects);
-
-  void addSubject(String name, String subtitle) {
-    _subjects.add(SubjectModel(
-      id: 'sub_${DateTime.now().millisecondsSinceEpoch}',
-      name: name,
-      subtitle: subtitle,
-      noteCount: 0,
-    ));
-  }
-
-  List<NoteModel> getNotes([String? subjectId]) {
-    if (subjectId == null) return List.unmodifiable(_notes);
-    return _notes.where((n) => n.subjectId == subjectId).toList();
-  }
-
-  void addNote(String subjectId, String subjectName, String title, String content) {
-    _notes.insert(
-      0,
-      NoteModel(
-        id: 'n_${DateTime.now().millisecondsSinceEpoch}',
-        subjectId: subjectId,
-        subjectName: subjectName,
-        title: title,
-        content: content,
-        isSynced: false,
-      ),
+  Stream<List<FlashcardModel>> watchFlashcards() {
+    final query = _database.select(_database.localFlashcards)
+      ..orderBy([(card) => OrderingTerm.asc(card.rowId)]);
+    return query.watch().map(
+      (rows) => [
+        for (final card in rows)
+          FlashcardModel(
+            id: card.id,
+            deckName: card.deckName,
+            front: card.front,
+            back: card.back,
+            example: card.example,
+            memoryRating: card.memoryRating,
+          ),
+      ],
     );
   }
 
+  Future<void> addFlashcard({
+    required String deckName,
+    required String front,
+    required String back,
+    required String example,
+  }) async {
+    await _database
+        .into(_database.localFlashcards)
+        .insert(
+          LocalFlashcardsCompanion.insert(
+            id: _uuid.v4(),
+            deckName: deckName,
+            front: front,
+            back: back,
+            example: example,
+          ),
+        );
+  }
+
+  Future<void> rateCard(String id, String rating) async {
+    final updated =
+        await (_database.update(_database.localFlashcards)
+              ..where((card) => card.id.equals(id)))
+            .write(LocalFlashcardsCompanion(memoryRating: Value(rating)));
+    if (updated == 0) throw StateError('Không tìm thấy thẻ ghi nhớ.');
+  }
+
+  Future<String> saveQuiz({
+    required String title,
+    required String subjectName,
+    String? subjectId,
+    required String difficulty,
+    required List<QuestionModel> questions,
+  }) async {
+    final id = _uuid.v4();
+    await _database
+        .into(_database.localQuizzes)
+        .insert(
+          LocalQuizzesCompanion.insert(
+            id: id,
+            title: title,
+            subjectName: subjectName,
+            subjectId: Value(subjectId),
+            difficulty: difficulty,
+            questionsJson: jsonEncode([
+              for (final question in questions)
+                {
+                  'id': question.id,
+                  'text': question.questionText,
+                  'options': question.options,
+                  'correctIndex': question.correctIndex,
+                  'explanation': question.explanation,
+                },
+            ]),
+            createdAtMicros: DateTime.now().microsecondsSinceEpoch,
+          ),
+        );
+    return id;
+  }
+
+  List<QuestionModel> _readQuestions(LocalQuiz quiz) {
+    return [
+      for (final json in (jsonDecode(quiz.questionsJson) as List))
+        QuestionModel(
+          id: json['id'] as String,
+          questionText: json['text'] as String,
+          options: List<String>.from(json['options'] as List),
+          correctIndex: json['correctIndex'] as int,
+          explanation: json['explanation'] as String,
+        ),
+    ];
+  }
+
+  Stream<List<SavedQuiz>> watchQuizzes() {
+    final query = _database.select(_database.localQuizzes)
+      ..orderBy([(quiz) => OrderingTerm.desc(quiz.createdAtMicros)]);
+    return query.watch().map((rows) => rows.map(_readQuiz).toList());
+  }
+
+  Future<SavedQuiz?> getQuiz(String id) async {
+    final query = _database.select(_database.localQuizzes)
+      ..where((quiz) => quiz.id.equals(id));
+    final row = await query.getSingleOrNull();
+    return row == null ? null : _readQuiz(row);
+  }
+
+  SavedQuiz _readQuiz(LocalQuiz quiz) => SavedQuiz(
+    id: quiz.id,
+    title: quiz.title,
+    subjectName: quiz.subjectName,
+    difficulty: quiz.difficulty,
+    questions: _readQuestions(quiz),
+  );
+
+  Future<void> saveAttempt(String quizId, QuizResultModel result) async {
+    await _database
+        .into(_database.localQuizAttempts)
+        .insert(
+          LocalQuizAttemptsCompanion.insert(
+            id: result.id,
+            quizId: quizId,
+            score: result.score,
+            durationSeconds: result.durationSeconds,
+            completedAtMicros: result.completedAt.microsecondsSinceEpoch,
+            answersJson: jsonEncode([
+              for (var index = 0; index < result.totalQuestions; index++)
+                result.userAnswers[index],
+            ]),
+          ),
+        );
+  }
+
+  JoinedSelectStatement _attemptsWithQuiz() {
+    final attempts = _database.localQuizAttempts;
+    final quizzes = _database.localQuizzes;
+    return _database.select(attempts).join([
+      innerJoin(quizzes, quizzes.id.equalsExp(attempts.quizId)),
+    ]);
+  }
+
+  Stream<List<QuizResultModel>> watchAttempts() {
+    final query = _attemptsWithQuiz()
+      ..orderBy([
+        OrderingTerm.desc(_database.localQuizAttempts.completedAtMicros),
+      ]);
+    return query.watch().map((rows) => rows.map(_readAttempt).toList());
+  }
+
+  Future<QuizResultModel?> getAttempt(String id) async {
+    final query = _attemptsWithQuiz()
+      ..where(_database.localQuizAttempts.id.equals(id));
+    final row = await query.getSingleOrNull();
+    return row == null ? null : _readAttempt(row);
+  }
+
+  QuizResultModel _readAttempt(TypedResult row) {
+    final quiz = row.readTable(_database.localQuizzes);
+    final attempt = row.readTable(_database.localQuizAttempts);
+    final questions = _readQuestions(quiz);
+    final answers = List<int?>.from(jsonDecode(attempt.answersJson) as List);
+    return QuizResultModel(
+      id: attempt.id,
+      quizTitle: quiz.title,
+      subjectName: quiz.subjectName,
+      subjectId: quiz.subjectId,
+      score: attempt.score,
+      totalQuestions: questions.length,
+      durationSeconds: attempt.durationSeconds,
+      completedAt: DateTime.fromMicrosecondsSinceEpoch(
+        attempt.completedAtMicros,
+      ),
+      questions: questions,
+      userAnswers: {
+        for (final (index, answer) in answers.indexed)
+          if (answer != null) index: answer,
+      },
+    );
+  }
+
+  Stream<({String? name, String? goal})> watchProfile() {
+    final query = _database.select(_database.localProfiles)
+      ..where((profile) => profile.id.equals(1));
+    return query.watchSingleOrNull().map(
+      (profile) => (name: profile?.name, goal: profile?.goal),
+    );
+  }
+
+  Future<void> saveProfile({String? name, String? goal}) async {
+    final fields = LocalProfilesCompanion(
+      name: Value.absentIfNull(name),
+      goal: Value.absentIfNull(goal),
+    );
+    await _database
+        .into(_database.localProfiles)
+        .insert(
+          fields.copyWith(id: const Value(1)),
+          onConflict: DoUpdate((_) => fields),
+        );
+  }
+
+  Stream<List<SubjectModel>> watchSubjects() {
+    final table = _database.localSubjects;
+    final query = _database.select(table)
+      ..orderBy([(subject) => OrderingTerm.asc(subject.rowId)]);
+
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows)
+          SubjectModel(
+            id: row.id,
+            name: row.name,
+            description: row.description,
+            progressText: row.progressText,
+            mastery: row.mastery,
+          ),
+      ],
+    );
+  }
+
+  Future<void> addSubject(String name, String description) async {
+    await _database
+        .into(_database.localSubjects)
+        .insert(
+          LocalSubjectsCompanion.insert(
+            id: _uuid.v4(),
+            name: name,
+            description: description,
+            progressText: '0 ghi chú • Mới tạo',
+            mastery: 0.1,
+          ),
+        );
+  }
+
+  Future<void> deleteSubject(String id) async {
+    await (_database.delete(
+      _database.localSubjects,
+    )..where((subject) => subject.id.equals(id))).go();
+  }
+
+  Stream<List<NoteModel>> watchNotes() {
+    final notes = _database.localNotes;
+    final subjects = _database.localSubjects;
+    final query =
+        _database.select(notes).join([
+          innerJoin(subjects, subjects.id.equalsExp(notes.subjectId)),
+        ])..orderBy([
+          OrderingTerm.desc(notes.updatedAtMicros),
+          OrderingTerm.desc(notes.rowId),
+        ]);
+
+    return query.watch().map(
+      (rows) => [
+        for (final result in rows)
+          _toNote(result.readTable(notes), result.readTable(subjects).name),
+      ],
+    );
+  }
+
+  NoteModel _toNote(LocalNote row, String subjectName) {
+    return NoteModel(
+      id: row.id,
+      subjectId: row.subjectId,
+      subjectName: subjectName,
+      title: row.title,
+      content: row.content,
+      keyTakeaway: row.keyTakeaway,
+      updatedAt: DateTime.fromMicrosecondsSinceEpoch(row.updatedAtMicros),
+      isSynced: row.isSynced,
+      cloudVersion: row.cloudVersion,
+      conflictOf: row.conflictOf,
+    );
+  }
+
+  Stream<List<NoteResolution>> watchNoteResolutions() =>
+      _database.select(_database.localNoteResolutions).watch();
+
+  Future<void> queueNoteResolution({
+    required NoteModel original,
+    required NoteModel copy,
+    required NoteModel result,
+  }) async {
+    final originalVersion = original.cloudVersion;
+    final copyVersion = copy.cloudVersion;
+    if (originalVersion == null ||
+        copyVersion == null ||
+        copy.id == original.id) {
+      throw StateError('Hãy chờ đồng bộ cả hai bản trước khi xử lý.');
+    }
+    if (result.title.trim().isEmpty || result.content.trim().isEmpty) {
+      throw StateError('Hãy nhập tiêu đề và nội dung cho ghi chú.');
+    }
+
+    await _database.transaction(() async {
+      final pair = await (_database.select(
+        _database.localNotes,
+      )..where((note) => note.id.isIn([original.id, copy.id]))).get();
+      final currentOriginal = pair
+          .where((note) => note.id == original.id)
+          .firstOrNull;
+      final currentCopy = pair.where((note) => note.id == copy.id).firstOrNull;
+      if (currentOriginal?.cloudVersion != originalVersion ||
+          currentCopy?.cloudVersion != copyVersion ||
+          currentCopy?.conflictOf != original.id ||
+          currentOriginal?.isSynced != true ||
+          currentCopy?.isSynced != true) {
+        throw StateError(
+          'Hai bản đã thay đổi. Hãy mở lại phần so sánh trước khi lưu.',
+        );
+      }
+      if (result.subjectId != currentOriginal?.subjectId &&
+          result.subjectId != currentCopy?.subjectId) {
+        throw StateError('Môn học của bản được chọn đã thay đổi.');
+      }
+      await _ensureNoteIsNotResolving(original.id);
+      await _ensureNoteIsNotResolving(copy.id);
+      await _database
+          .into(_database.localNoteResolutions)
+          .insertOnConflictUpdate(
+            LocalNoteResolutionsCompanion.insert(
+              copyId: copy.id,
+              originalId: original.id,
+              operationId: _uuid.v4(),
+              originalVersion: originalVersion,
+              copyVersion: copyVersion,
+              subjectId: result.subjectId,
+              title: result.title.trim(),
+              content: result.content.trim(),
+              keyTakeaway: result.keyTakeaway.trim(),
+              requestedAtMicros: DateTime.now().microsecondsSinceEpoch,
+              status: NoteResolutionStatus.pending,
+            ),
+          );
+    });
+  }
+
+  Future<void> _ensureNoteIsNotResolving(String id) async {
+    final pending =
+        await (_database.select(_database.localNoteResolutions)
+              ..where(
+                (row) =>
+                    row.status.equalsValue(NoteResolutionStatus.pending) &
+                    (row.originalId.equals(id) | row.copyId.equals(id)),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    if (pending != null) {
+      throw StateError('Ghi chú đang chờ xử lý xung đột.');
+    }
+  }
+
+  Future<void> addNote({
+    required String subjectId,
+    required String title,
+    required String content,
+    required String keyTakeaway,
+    List<Uint8List> images = const [],
+  }) async {
+    final id = _uuid.v4();
+    await _database.transaction(() async {
+      await _database
+          .into(_database.localNotes)
+          .insert(
+            LocalNotesCompanion.insert(
+              id: id,
+              subjectId: subjectId,
+              title: title,
+              content: content,
+              keyTakeaway: keyTakeaway,
+              updatedAtMicros: DateTime.now().microsecondsSinceEpoch,
+            ),
+          );
+      await _saveNoteImages(id, images);
+    });
+  }
+
+  Future<void> updateNote(
+    NoteModel note, {
+    String? subjectId,
+    List<Uint8List> images = const [],
+  }) => _database.transaction(() async {
+    await _ensureNoteIsNotResolving(note.id);
+    final updatedRows =
+        await (_database.update(
+          _database.localNotes,
+        )..where((row) => row.id.equals(note.id))).write(
+          LocalNotesCompanion(
+            subjectId: Value(subjectId ?? note.subjectId),
+            title: Value(note.title),
+            content: Value(note.content),
+            keyTakeaway: Value(note.keyTakeaway),
+            updatedAtMicros: Value(DateTime.now().microsecondsSinceEpoch),
+            isSynced: const Value(false),
+          ),
+        );
+    if (updatedRows == 0) {
+      throw StateError('Ghi chú đã bị xóa.');
+    }
+    await _saveNoteImages(note.id, images);
+  });
+
+  Future<void> _saveNoteImages(String noteId, List<Uint8List> images) async {
+    if (images.isEmpty) return;
+    final now = DateTime.now().microsecondsSinceEpoch;
+    await _database.batch((batch) {
+      batch.insertAll(_database.localNoteImages, [
+        for (var index = 0; index < images.length; index++)
+          LocalNoteImagesCompanion.insert(
+            id: _uuid.v4(),
+            noteId: noteId,
+            bytes: Value(images[index]),
+            createdAtMicros: now + index,
+          ),
+      ]);
+    });
+  }
+
+  Stream<List<LocalNoteImage>> watchNoteImages(String noteId) =>
+      (_database.select(_database.localNoteImages)
+            ..where((image) => image.noteId.equals(noteId))
+            ..orderBy([(image) => OrderingTerm.asc(image.createdAtMicros)]))
+          .watch();
+
+  Future<void> deleteNote(String id) => _database.transaction(() async {
+    await _ensureNoteIsNotResolving(id);
+    await (_database.delete(
+      _database.localNotes,
+    )..where((note) => note.id.equals(id))).go();
+  });
+
   Stream<String> streamGenerateQuestions(
-      NoteModel note, int count, DifficultyLevel difficulty) async* {
+    NoteModel note,
+    int count,
+    DifficultyLevel difficulty,
+  ) async* {
     final steps = [
       'Đang kết nối FastAPI Gateway...',
       'Đang phân tích ghi chú "${note.title}"...',
@@ -152,7 +520,8 @@ class StudyRepository {
       ),
       QuestionModel(
         id: 'q5',
-        questionText: 'Lệnh nào dùng để bỏ qua lần lặp hiện tại và sang vòng tiếp theo?',
+        questionText:
+            'Lệnh nào dùng để bỏ qua lần lặp hiện tại và sang vòng tiếp theo?',
         options: ['break', 'pass', 'continue', 'return'],
         correctIndex: 2,
         explanation:
@@ -162,29 +531,16 @@ class StudyRepository {
     return List.generate(count, (i) => pool[i % pool.length]);
   }
 
-  void saveResult(QuizResultModel result) => _history.insert(0, result);
-  List<QuizResultModel> getHistory() => List.unmodifiable(_history);
-
-  List<FlashcardModel> getFlashcards() => [
-        FlashcardModel(
-          id: 'fc1',
-          front: 'List và Tuple khác nhau thế nào?',
-          back: 'List linh hoạt (mutable), có thể thêm, sửa, xóa phần tử. Tuple bất biến (immutable).',
-          hint: 'Chạm để lật xem đáp án',
-        ),
-        FlashcardModel(
-          id: 'fc2',
-          front: 'Offline-First Architecture',
-          back: 'Lưu dữ liệu cục bộ trên SQLite/Drift trước, tự động đồng bộ lên Firebase Firestore khi có mạng.',
-          hint: 'Chạm để lật xem đáp án',
-        ),
-        FlashcardModel(
-          id: 'fc3',
-          front: 'Server-Sent Events (SSE)',
-          back: 'Giao thức stream dữ liệu thời gian thực từ FastAPI về Flutter qua kết nối HTTP.',
-          hint: 'Chạm để lật xem đáp án',
-        ),
-      ];
+  Future<void> saveResult(QuizResultModel result) async {
+    await _database.transaction(() async {
+      final quizId = await saveQuiz(
+        title: result.quizTitle,
+        subjectName: result.subjectName,
+        subjectId: result.subjectId,
+        difficulty: 'Chưa phân loại',
+        questions: result.questions,
+      );
+      await saveAttempt(quizId, result);
+    });
+  }
 }
-
-final studyRepositoryProvider = Provider<StudyRepository>((ref) => StudyRepository());

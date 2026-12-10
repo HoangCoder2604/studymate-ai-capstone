@@ -3,94 +3,89 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/figma_scaffold.dart';
+import '../../data/auth/firebase_auth_providers.dart';
 import '../../data/providers/study_providers.dart';
+import '../../data/sync/firestore_sync.dart';
 
 // Frames Figma: Hồ sơ cá nhân, Chỉnh sửa hồ sơ, Cài đặt & Giao diện/Ngôn ngữ
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  void _showEditProfileSheet(
-      BuildContext context, WidgetRef ref, UserProfileState profile) {
-    final nameCtrl = TextEditingController(text: profile.name);
-    final goalCtrl = TextEditingController(text: profile.goal);
+  Future<void> _savePreference(
+    BuildContext context,
+    Future<void> Function() save,
+  ) async {
+    try {
+      await save();
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không lưu được cài đặt. Hãy thử lại.')),
+      );
+    }
+  }
 
-    showModalBottomSheet(
+  void _showEditProfileSheet(BuildContext context, UserProfileState profile) {
+    showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppTheme.cardDark,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Chỉnh sửa hồ sơ',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 14),
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Họ và tên'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: goalCtrl,
-              decoration: const InputDecoration(labelText: 'Mục tiêu học tập'),
-            ),
-            const SizedBox(height: 16),
-            FigmaPrimaryButton(
-              label: 'Lưu thay đổi',
-              onPressed: () {
-                ref.read(userProfileProvider.notifier).updateProfile(
-                      name: nameCtrl.text.trim(),
-                      goal: goalCtrl.text.trim(),
-                    );
-                Navigator.pop(ctx);
-              },
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _EditProfileSheet(profile: profile),
     );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileProvider);
+    final leaveAccount = ref.watch(leaveAccountProvider);
+    final sync = ref.watch(firestoreSyncProvider);
+    final pending = sync == null
+        ? null
+        : ref.watch(pendingUploadsProvider).valueOrNull;
 
     return FigmaScaffold(
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text('Hồ sơ cá nhân',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+          const Text(
+            'Hồ sơ cá nhân',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 16),
           FigmaSectionCard(
             badge: 'Tài khoản sinh viên',
             title: profile.name,
             subtitle: '${profile.email} • Mục tiêu: ${profile.goal}',
             trailing: IconButton(
-              icon: const Icon(Icons.edit_outlined,
-                  color: AppTheme.primaryPurple),
-              onPressed: () => _showEditProfileSheet(context, ref, profile),
+              tooltip: 'Chỉnh sửa hồ sơ',
+              icon: const Icon(
+                Icons.edit_outlined,
+                color: AppTheme.primaryPurple,
+              ),
+              onPressed: () => _showEditProfileSheet(context, profile),
             ),
           ),
           const SizedBox(height: 12),
-          const FigmaSectionCard(
-            badge: 'Đồng bộ hóa Offline-First',
+          FigmaSectionCard(
+            badge: sync == null ? 'Lưu trên thiết bị' : 'Đồng bộ Firestore',
             badgeColor: AppTheme.accentTeal,
-            title: 'SQLite / Drift & Firebase Firestore',
-            subtitle: 'Tất cả ghi chú & kết quả quiz đã đồng bộ an toàn.',
+            title: 'Dữ liệu học tập ngoại tuyến',
+            subtitle: sync == null
+                ? 'Dữ liệu cục bộ trên thiết bị.'
+                : switch (pending) {
+                    null => 'Đang kiểm tra hàng đợi đồng bộ…',
+                    0 => 'Đã gửi các thay đổi của tài khoản này.',
+                    _ => '$pending thay đổi đang chờ gửi lên Firestore.',
+                  },
           ),
           const SizedBox(height: 20),
-          const Text('Giao diện & Ngôn ngữ',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const Text(
+            'Giao diện & Ngôn ngữ',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(16),
@@ -102,9 +97,10 @@ class ProfileScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Ngôn ngữ ứng dụng',
-                    style:
-                        TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+                const Text(
+                  'Ngôn ngữ ứng dụng',
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                ),
                 const SizedBox(height: 10),
                 Row(
                   children: ['Tiếng Việt', 'English'].map((lang) {
@@ -117,28 +113,49 @@ class ProfileScreen extends ConsumerWidget {
                           selected: active,
                           selectedColor: AppTheme.primaryPurple,
                           backgroundColor: AppTheme.bgDark,
-                          onSelected: (_) => ref
-                              .read(userProfileProvider.notifier)
-                              .setLanguage(lang),
+                          onSelected: (selected) {
+                            if (selected) {
+                              _savePreference(
+                                context,
+                                () => ref
+                                    .read(userProfileProvider.notifier)
+                                    .setLanguage(lang),
+                              );
+                            }
+                          },
                         ),
                       ),
                     );
                   }).toList(),
                 ),
                 const Divider(height: 24, color: AppTheme.borderDark),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Nhắc nhở học tập hằng ngày',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  subtitle: const Text('Thông báo lúc 20:00 mỗi tối',
+                Material(
+                  type: MaterialType.transparency,
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Nhắc nhở học tập hằng ngày',
                       style: TextStyle(
-                          fontSize: 12, color: AppTheme.textSecondary)),
-                  value: profile.dailyReminder,
-                  activeColor: AppTheme.accentTeal,
-                  onChanged: (v) => ref
-                      .read(userProfileProvider.notifier)
-                      .toggleReminder(v),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Thông báo lúc 20:00 mỗi tối',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                    value: profile.dailyReminder,
+                    activeThumbColor: AppTheme.accentTeal,
+                    onChanged: (v) => _savePreference(
+                      context,
+                      () => ref
+                          .read(userProfileProvider.notifier)
+                          .toggleReminder(v),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -147,7 +164,108 @@ class ProfileScreen extends ConsumerWidget {
           FigmaPrimaryButton(
             label: 'Đăng xuất',
             color: AppTheme.cardDark,
-            onPressed: () => context.go('/login'),
+            onPressed: () async {
+              if (leaveAccount == null) {
+                context.go('/login');
+                return;
+              }
+              try {
+                await leaveAccount();
+              } catch (_) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Không đăng xuất được. Hãy thử lại.'),
+                  ),
+                );
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EditProfileSheet extends ConsumerStatefulWidget {
+  const _EditProfileSheet({required this.profile});
+
+  final UserProfileState profile;
+
+  @override
+  ConsumerState<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
+  late final _name = TextEditingController(text: widget.profile.name);
+  late final _goal = TextEditingController(text: widget.profile.goal);
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _goal.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final name = _name.text.trim();
+    final goal = _goal.text.trim();
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(userProfileProvider.notifier)
+          .updateProfile(name: name, goal: goal);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'Không lưu được hồ sơ. Hãy thử lại.';
+      });
+      return;
+    }
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Chỉnh sửa hồ sơ',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _name,
+            decoration: const InputDecoration(labelText: 'Họ và tên'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _goal,
+            decoration: const InputDecoration(labelText: 'Mục tiêu học tập'),
+          ),
+          if (_error != null)
+            Text(_error!, style: const TextStyle(color: AppTheme.accentRose)),
+          const SizedBox(height: 16),
+          FigmaPrimaryButton(
+            label: _saving ? 'Đang lưu hồ sơ…' : 'Lưu thay đổi',
+            onPressed: _saving ? null : _save,
           ),
         ],
       ),

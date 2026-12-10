@@ -1,234 +1,209 @@
 import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../domain/models/study_models.dart';
+import '../auth/firebase_auth_providers.dart';
+import '../local/study_database.dart';
+import '../repositories/study_repository.dart';
 
-// 1. State quản lý Môn học (CRUD đầy đủ)
-class SubjectsNotifier extends StateNotifier<List<SubjectModel>> {
-  SubjectsNotifier()
-      : super([
-          SubjectModel(
-            id: 'py',
-            name: 'Lập trình Python',
-            description: 'Cú pháp cơ bản, vòng lặp, cấu trúc dữ liệu & OOP',
-            progressText: '12 ghi chú • 85% hoàn thành',
-            mastery: 0.85,
-          ),
-          SubjectModel(
-            id: 'math',
-            name: 'Toán cao cấp',
-            description: 'Giải tích, đại số tuyến tính & xác suất thống kê',
-            progressText: '8 ghi chú • 72% hoàn thành',
-            mastery: 0.72,
-          ),
-          SubjectModel(
-            id: 'dsa',
-            name: 'Cấu trúc dữ liệu',
-            description: 'Cây nhị phân, đồ thị, thuật toán sắp xếp & tìm kiếm',
-            progressText: '15 ghi chú • 90% hoàn thành',
-            mastery: 0.90,
-          ),
-          SubjectModel(
-            id: 'eng',
-            name: 'Tiếng Anh',
-            description: 'Từ vựng học thuật, ngữ pháp & đọc hiểu IELTS',
-            progressText: '10 ghi chú • 68% hoàn thành',
-            mastery: 0.68,
-          ),
-        ]);
+final localSubjectsProvider = StreamProvider<List<SubjectModel>>((ref) {
+  return ref.watch(studyRepositoryProvider).watchSubjects();
+});
 
-  void addSubject(String name, String description) {
-    state = [
-      ...state,
-      SubjectModel(
-        id: 'sub_${DateTime.now().millisecondsSinceEpoch}',
-        name: name,
-        description: description,
-        progressText: '0 ghi chú • Mới tạo',
-        mastery: 0.1,
-      ),
-    ];
+final localNotesProvider = StreamProvider<List<NoteModel>>((ref) {
+  return ref.watch(studyRepositoryProvider).watchNotes();
+});
+
+final noteResolutionsProvider = StreamProvider<List<NoteResolution>>((ref) {
+  return ref.watch(studyRepositoryProvider).watchNoteResolutions();
+});
+
+final noteImagesProvider = StreamProvider.autoDispose
+    .family<List<LocalNoteImage>, String>((ref, noteId) {
+      return ref.watch(studyRepositoryProvider).watchNoteImages(noteId);
+    });
+
+class SubjectsNotifier extends Notifier<List<SubjectModel>> {
+  @override
+  List<SubjectModel> build() =>
+      ref.watch(localSubjectsProvider).valueOrNull ?? [];
+
+  Future<void> addSubject(String name, String description) {
+    return ref.read(studyRepositoryProvider).addSubject(name, description);
   }
 
-  void deleteSubject(String id) {
-    state = state.where((s) => s.id != id).toList();
+  Future<void> deleteSubject(String id) {
+    return ref.read(studyRepositoryProvider).deleteSubject(id);
   }
 }
 
-final subjectsProvider =
-    StateNotifierProvider<SubjectsNotifier, List<SubjectModel>>(
-        (ref) => SubjectsNotifier());
+final subjectsProvider = NotifierProvider<SubjectsNotifier, List<SubjectModel>>(
+  SubjectsNotifier.new,
+);
 
-// 2. State quản lý Ghi chú (Thêm, Sửa, Xóa reactive)
-class NotesNotifier extends StateNotifier<List<NoteModel>> {
-  NotesNotifier()
-      : super([
-          NoteModel(
-            id: 'n1',
-            subjectId: 'py',
-            subjectName: 'Lập trình Python',
-            title: 'Vòng lặp và câu điều kiện',
-            content:
-                'Vòng lặp for dùng để duyệt qua các phần tử của chuỗi, danh sách (list), tuple hoặc range(). '
-                'Vòng lặp while tiếp tục thực thi khối lệnh chừng nào điều kiện kiểm tra còn đúng (True). '
-                'Lệnh break thoát ngay khỏi vòng lặp, trong khi continue bỏ qua lần lặp hiện tại.',
-            keyTakeaway: 'Dùng for khi biết trước số lần lặp; dùng while khi lặp theo điều kiện.',
-            updatedAt: DateTime.now().subtract(const Duration(hours: 2)),
-            isSynced: true,
-          ),
-          NoteModel(
-            id: 'n2',
-            subjectId: 'py',
-            subjectName: 'Lập trình Python',
-            title: 'List và Tuple trong Python',
-            content:
-                'List là cấu trúc dữ liệu linh hoạt (mutable), cho phép thêm, sửa, xóa phần tử bằng ngoặc vuông []. '
-                'Tuple là bất biến (immutable), dùng ngoặc tròn () và tối ưu bộ nhớ hơn.',
-            keyTakeaway: 'List = mutable []; Tuple = immutable ().',
-            updatedAt: DateTime.now().subtract(const Duration(days: 1)),
-            isSynced: false,
-          ),
-          NoteModel(
-            id: 'n3',
-            subjectId: 'dsa',
-            subjectName: 'Cấu trúc dữ liệu',
-            title: 'Độ phức tạp thuật toán Big-O',
-            content:
-                'Big-O đánh giá tốc độ tăng trưởng thời gian chạy theo kích thước đầu vào n. '
-                'Tìm kiếm nhị phân có độ phức tạp O(log n), sắp xếp nhanh trung bình O(n log n).',
-            keyTakeaway: 'O(1) < O(log n) < O(n) < O(n log n) < O(n²).',
-            updatedAt: DateTime.now().subtract(const Duration(days: 2)),
-            isSynced: true,
-          ),
-        ]);
+class NotesNotifier extends Notifier<List<NoteModel>> {
+  @override
+  List<NoteModel> build() => ref.watch(localNotesProvider).valueOrNull ?? [];
 
-  void addNote({
+  Future<void> addNote({
     required String subjectId,
-    required String subjectName,
     required String title,
     required String content,
     String keyTakeaway = 'Ghi chú học tập mới tạo',
+    List<Uint8List> images = const [],
   }) {
-    state = [
-      NoteModel(
-        id: 'note_${DateTime.now().millisecondsSinceEpoch}',
-        subjectId: subjectId,
-        subjectName: subjectName,
-        title: title,
-        content: content,
-        keyTakeaway: keyTakeaway,
-        updatedAt: DateTime.now(),
-        isSynced: false,
-      ),
-      ...state,
-    ];
+    return ref
+        .read(studyRepositoryProvider)
+        .addNote(
+          subjectId: subjectId,
+          title: title,
+          content: content,
+          keyTakeaway: keyTakeaway,
+          images: images,
+        );
   }
 
-  void updateNote(NoteModel updated) {
-    state = [
-      for (final item in state)
-        if (item.id == updated.id)
-          updated.copyWith(updatedAt: DateTime.now(), isSynced: false)
-        else
-          item,
-    ];
+  Future<void> updateNote(
+    NoteModel updated, {
+    String? subjectId,
+    List<Uint8List> images = const [],
+  }) {
+    return ref
+        .read(studyRepositoryProvider)
+        .updateNote(updated, subjectId: subjectId, images: images);
   }
 
-  void deleteNote(String id) {
-    state = state.where((n) => n.id != id).toList();
+  Future<void> deleteNote(String id) {
+    return ref.read(studyRepositoryProvider).deleteNote(id);
   }
 }
 
-final notesProvider =
-    StateNotifierProvider<NotesNotifier, List<NoteModel>>((ref) => NotesNotifier());
+final notesProvider = NotifierProvider<NotesNotifier, List<NoteModel>>(
+  NotesNotifier.new,
+);
 
 // 3. State quản lý Lịch sử Quiz
-class QuizHistoryNotifier extends StateNotifier<List<QuizResultModel>> {
-  QuizHistoryNotifier() : super([]);
+final localQuizHistoryProvider = StreamProvider<List<QuizResultModel>>((ref) {
+  return ref.watch(studyRepositoryProvider).watchAttempts();
+});
 
-  void addResult(QuizResultModel result) {
-    state = [result, ...state];
+final quizHistoryProvider = Provider<List<QuizResultModel>>((ref) {
+  return ref.watch(localQuizHistoryProvider).valueOrNull ?? [];
+});
+
+final subjectQuizProgressProvider = Provider<Map<String, double>>((ref) {
+  final subjects = ref.watch(subjectsProvider);
+  final attempts = ref.watch(quizHistoryProvider);
+  final subjectIdsByName = <String, String?>{};
+  for (final subject in subjects) {
+    subjectIdsByName.update(
+      subject.name.trim().toLowerCase(),
+      (_) => null,
+      ifAbsent: () => subject.id,
+    );
   }
-}
 
-final quizHistoryProvider =
-    StateNotifierProvider<QuizHistoryNotifier, List<QuizResultModel>>(
-        (ref) => QuizHistoryNotifier());
+  final totals = <String, ({int correct, int questions})>{};
+  for (final attempt in attempts) {
+    // Older quizzes store only the subject name. Match unambiguous names.
+    final id =
+        attempt.subjectId ??
+        subjectIdsByName[attempt.subjectName.trim().toLowerCase()];
+    if (id == null || attempt.totalQuestions <= 0) continue;
+    final previous = totals[id] ?? (correct: 0, questions: 0);
+    totals[id] = (
+      correct:
+          previous.correct + attempt.score.clamp(0, attempt.totalQuestions),
+      questions: previous.questions + attempt.totalQuestions,
+    );
+  }
+
+  return {
+    for (final entry in totals.entries)
+      entry.key: entry.value.correct / entry.value.questions,
+  };
+});
+
+final savedQuizzesProvider = StreamProvider<List<SavedQuiz>>((ref) {
+  return ref.watch(studyRepositoryProvider).watchQuizzes();
+});
+
+final savedQuizProvider = FutureProvider.autoDispose.family<SavedQuiz?, String>(
+  (ref, id) {
+    return ref.watch(studyRepositoryProvider).getQuiz(id);
+  },
+);
+
+final quizAttemptProvider = FutureProvider.autoDispose
+    .family<QuizResultModel?, String>((ref, id) {
+      return ref.watch(studyRepositoryProvider).getAttempt(id);
+    });
 
 // 4. State quản lý Flashcard + Spaced Repetition
-class FlashcardsNotifier extends StateNotifier<List<FlashcardModel>> {
-  FlashcardsNotifier()
-      : super([
-          FlashcardModel(
-            id: 'fc1',
-            deckName: 'Lập trình Python',
-            front: 'List và Tuple khác nhau thế nào?',
-            back: 'List linh hoạt (mutable), có thể thêm/sửa/xóa. Tuple bất biến (immutable).',
-            example: 'my_list = [1, 2] | my_tuple = (1, 2)',
-          ),
-          FlashcardModel(
-            id: 'fc2',
-            deckName: 'Kiến trúc Offline-First',
-            front: 'Sync Queue hoạt động ra sao?',
-            back: 'Lưu mọi thay đổi vào SQLite/Drift trước, sau đó đẩy lên Firebase Firestore khi có Internet.',
-            example: 'isSynced = false -> Online -> Sync Firestore',
-          ),
-          FlashcardModel(
-            id: 'fc3',
-            deckName: 'Cấu trúc dữ liệu',
-            front: 'Độ phức tạp của Binary Search?',
-            back: 'O(log n) trên mảng đã được sắp xếp tăng dần hoặc giảm dần.',
-            example: '1,000 phần tử chỉ cần tối đa 10 bước tìm kiếm.',
-          ),
-        ]);
+final localFlashcardsProvider = StreamProvider<List<FlashcardModel>>((ref) {
+  return ref.watch(studyRepositoryProvider).watchFlashcards();
+});
 
-  void addFlashcard(String deckName, String front, String back, String example) {
-    state = [
-      ...state,
-      FlashcardModel(
-        id: 'fc_${DateTime.now().millisecondsSinceEpoch}',
-        deckName: deckName,
-        front: front,
-        back: back,
-        example: example,
-      ),
-    ];
+class FlashcardsNotifier extends Notifier<List<FlashcardModel>> {
+  @override
+  List<FlashcardModel> build() {
+    return ref.watch(localFlashcardsProvider).valueOrNull ?? [];
   }
 
-  void rateCard(String id, String rating) {
-    state = [
-      for (final c in state)
-        if (c.id == id) c.copyWith(memoryRating: rating) else c,
-    ];
+  Future<void> addFlashcard(
+    String deckName,
+    String front,
+    String back,
+    String example,
+  ) {
+    return ref
+        .read(studyRepositoryProvider)
+        .addFlashcard(
+          deckName: deckName,
+          front: front,
+          back: back,
+          example: example,
+        );
+  }
+
+  Future<void> rateCard(String id, String rating) {
+    return ref.read(studyRepositoryProvider).rateCard(id, rating);
   }
 }
 
 final flashcardsProvider =
-    StateNotifierProvider<FlashcardsNotifier, List<FlashcardModel>>(
-        (ref) => FlashcardsNotifier());
+    NotifierProvider<FlashcardsNotifier, List<FlashcardModel>>(
+      FlashcardsNotifier.new,
+    );
 
 // 5. State Thông báo
 class NotificationsNotifier extends StateNotifier<List<AppNotificationItem>> {
   NotificationsNotifier()
-      : super([
-          AppNotificationItem(
-            id: 'noti1',
-            badge: 'Chuỗi học tập',
-            title: 'Bạn đang đi đúng hướng!',
-            subtitle: 'Duy trì 12 ngày streak liên tiếp. Hoàn thành 1 quiz nữa để đạt huy hiệu mới.',
-          ),
-          AppNotificationItem(
-            id: 'noti2',
-            badge: 'AI Generator',
-            title: 'Bộ câu hỏi Python đã sẵn sàng',
-            subtitle: '5 câu hỏi từ ghi chú "Vòng lặp và câu điều kiện" đã lưu cục bộ.',
-          ),
-          AppNotificationItem(
-            id: 'noti3',
-            badge: 'Nhắc ôn tập',
-            title: '3 thẻ Flashcard đến hạn ôn lại',
-            subtitle: 'Ôn tập ngắt quãng giúp tăng 80% khả năng ghi nhớ dài hạn.',
-          ),
-        ]);
+    : super([
+        AppNotificationItem(
+          id: 'noti1',
+          badge: 'Chuỗi học tập',
+          title: 'Bạn đang đi đúng hướng!',
+          subtitle:
+              'Duy trì 12 ngày streak liên tiếp. Hoàn thành 1 quiz nữa để đạt huy hiệu mới.',
+        ),
+        AppNotificationItem(
+          id: 'noti2',
+          badge: 'AI Generator',
+          title: 'Bộ câu hỏi Python đã sẵn sàng',
+          subtitle:
+              '5 câu hỏi từ ghi chú "Vòng lặp và câu điều kiện" đã lưu cục bộ.',
+        ),
+        AppNotificationItem(
+          id: 'noti3',
+          badge: 'Nhắc ôn tập',
+          title: '3 thẻ Flashcard đến hạn ôn lại',
+          subtitle: 'Ôn tập ngắt quãng giúp tăng 80% khả năng ghi nhớ dài hạn.',
+        ),
+      ]);
 
   void markAllRead() {
     state = [for (final n in state) n.copyWith(isRead: true)];
@@ -237,9 +212,14 @@ class NotificationsNotifier extends StateNotifier<List<AppNotificationItem>> {
 
 final notificationsProvider =
     StateNotifierProvider<NotificationsNotifier, List<AppNotificationItem>>(
-        (ref) => NotificationsNotifier());
+      (ref) => NotificationsNotifier(),
+    );
 
 // 6. User Profile State
+final studyPreferencesProvider = Provider<SharedPreferences?>((ref) => null);
+const _languageKey = 'study.language';
+const _dailyReminderKey = 'study.dailyReminder';
+
 class UserProfileState {
   final String name;
   final String email;
@@ -277,42 +257,87 @@ class UserProfileState {
 }
 
 class UserProfileNotifier extends StateNotifier<UserProfileState> {
-  UserProfileNotifier() : super(UserProfileState());
+  UserProfileNotifier(
+    this._repository,
+    this._preferences,
+    UserProfileState initial,
+  ) : super(initial);
 
-  void updateProfile({String? name, String? email, String? goal, List<String>? interests}) {
-    state = state.copyWith(name: name, email: email, goal: goal, interests: interests);
+  final StudyRepository _repository;
+  final SharedPreferences? _preferences;
+
+  void applyStoredProfile(({String? name, String? goal}) profile) {
+    final defaults = UserProfileState();
+    state = state.copyWith(
+      name: profile.name ?? defaults.name,
+      goal: profile.goal ?? defaults.goal,
+    );
   }
 
-  void setLanguage(String lang) => state = state.copyWith(language: lang);
-  void toggleReminder(bool v) => state = state.copyWith(dailyReminder: v);
+  Future<void> updateProfile({
+    String? name,
+    String? email,
+    String? goal,
+    List<String>? interests,
+  }) async {
+    if (name != null || goal != null) {
+      await _repository.saveProfile(name: name, goal: goal);
+    }
+    if (mounted) {
+      state = state.copyWith(email: email, interests: interests);
+    }
+  }
+
+  Future<void> setLanguage(String language) async {
+    if (await _preferences?.setString(_languageKey, language) != true) {
+      throw StateError('Không lưu được ngôn ngữ.');
+    }
+    if (mounted) state = state.copyWith(language: language);
+  }
+
+  Future<void> toggleReminder(bool enabled) async {
+    if (await _preferences?.setBool(_dailyReminderKey, enabled) != true) {
+      throw StateError('Không lưu được tùy chọn nhắc học.');
+    }
+    if (mounted) state = state.copyWith(dailyReminder: enabled);
+  }
 }
+
+final localProfileProvider = StreamProvider<({String? name, String? goal})>((
+  ref,
+) {
+  return ref.watch(studyRepositoryProvider).watchProfile();
+});
 
 final userProfileProvider =
-    StateNotifierProvider<UserProfileNotifier, UserProfileState>(
-        (ref) => UserProfileNotifier());
-
-// 7. Phiên Quiz hiện tại (thay thế state.extra)
-class ActiveQuizSession {
-  final String title;
-  final String subjectName;
-  final String difficulty;
-  final List<QuestionModel> questions;
-
-  ActiveQuizSession({
-    required this.title,
-    required this.subjectName,
-    required this.difficulty,
-    required this.questions,
-  });
-}
-
-final activeQuizSessionProvider =
-    StateProvider<ActiveQuizSession?>((ref) => null);
+    StateNotifierProvider<UserProfileNotifier, UserProfileState>((ref) {
+      final profile = ref.read(localProfileProvider).valueOrNull;
+      final preferences = ref.watch(studyPreferencesProvider);
+      final notifier = UserProfileNotifier(
+        ref.watch(studyRepositoryProvider),
+        preferences,
+        UserProfileState().copyWith(
+          email: ref.watch(accountEmailProvider),
+          name: profile?.name,
+          goal: profile?.goal,
+          language: preferences?.getString(_languageKey),
+          dailyReminder: preferences?.getBool(_dailyReminderKey),
+        ),
+      );
+      ref.listen(localProfileProvider, (_, current) {
+        final profile = current.valueOrNull;
+        if (profile != null) notifier.applyStoredProfile(profile);
+      });
+      return notifier;
+    });
 
 // Service tạo câu hỏi AI & Từ vựng
 class AiStudyService {
   static Stream<String> streamGenerateQuestions(
-      NoteModel note, int count, DifficultyLevel difficulty) async* {
+    NoteModel note,
+    int count,
+    DifficultyLevel difficulty,
+  ) async* {
     final steps = [
       'Kết nối FastAPI Gateway (HTTPS)...',
       'Trích xuất ngữ cảnh từ "${note.title}"...',
@@ -331,7 +356,8 @@ class AiStudyService {
     final base = [
       QuestionModel(
         id: 'q1',
-        questionText: 'Theo ghi chú "${note.title}", phát biểu nào sau đây chính xác nhất?',
+        questionText:
+            'Theo ghi chú "${note.title}", phát biểu nào sau đây chính xác nhất?',
         options: [
           note.keyTakeaway,
           'Không cần kiểm tra điều kiện dừng trong mọi trường hợp',
@@ -339,11 +365,13 @@ class AiStudyService {
           'Dữ liệu luôn bị xóa sau khi tắt ứng dụng',
         ],
         correctIndex: 0,
-        explanation: 'Nội dung trọng tâm của bài học nhấn mạnh: ${note.keyTakeaway}',
+        explanation:
+            'Nội dung trọng tâm của bài học nhấn mạnh: ${note.keyTakeaway}',
       ),
       QuestionModel(
         id: 'q2',
-        questionText: 'Vòng lặp for trong Python thường được sử dụng để làm gì?',
+        questionText:
+            'Vòng lặp for trong Python thường được sử dụng để làm gì?',
         options: [
           'Duyệt tuần tự qua các phần tử của chuỗi, list, tuple hoặc range()',
           'Định nghĩa một lớp đối tượng mới',
@@ -351,7 +379,8 @@ class AiStudyService {
           'Biên dịch mã nguồn sang tệp APK',
         ],
         correctIndex: 0,
-        explanation: 'Vòng lặp for duyệt qua từng phần tử của một đối tượng iterable.',
+        explanation:
+            'Vòng lặp for duyệt qua từng phần tử của một đối tượng iterable.',
       ),
       QuestionModel(
         id: 'q3',
@@ -363,7 +392,8 @@ class AiStudyService {
           'List không hỗ trợ truy xuất theo chỉ mục',
         ],
         correctIndex: 1,
-        explanation: 'List dùng [] và thay đổi được phần tử; Tuple dùng () và cố định sau khi tạo.',
+        explanation:
+            'List dùng [] và thay đổi được phần tử; Tuple dùng () và cố định sau khi tạo.',
       ),
       QuestionModel(
         id: 'q4',
@@ -375,58 +405,61 @@ class AiStudyService {
           'Khi bộ nhớ RAM đầy',
         ],
         correctIndex: 0,
-        explanation: 'while tiếp tục chạy khi điều kiện là True và dừng khi điều kiện là False.',
+        explanation:
+            'while tiếp tục chạy khi điều kiện là True và dừng khi điều kiện là False.',
       ),
       QuestionModel(
         id: 'q5',
-        questionText: 'Độ phức tạp thời gian trung bình của thuật toán tìm kiếm nhị phân là bao nhiêu?',
+        questionText:
+            'Độ phức tạp thời gian trung bình của thuật toán tìm kiếm nhị phân là bao nhiêu?',
         options: ['O(n²)', 'O(n)', 'O(log n)', 'O(n!)'],
         correctIndex: 2,
-        explanation: 'Mỗi bước tìm kiếm nhị phân chia đôi không gian tìm kiếm nên độ phức tạp là O(log n).',
+        explanation:
+            'Mỗi bước tìm kiếm nhị phân chia đôi không gian tìm kiếm nên độ phức tạp là O(log n).',
       ),
     ];
     return List.generate(count, (i) => base[i % base.length]);
   }
 
   static List<VocabItem> getAcademicVocab() => [
-        VocabItem(
-          word: 'Prerequisite',
-          phonetic: '/ˌpriːˈrekwɪzɪt/',
-          meaning: 'Điều kiện tiên quyết, kiến thức nền tảng bắt buộc',
-          example: 'Data structures is a prerequisite for advanced algorithms.',
-          options: [
-            'Điều kiện tiên quyết',
-            'Kết quả cuối cùng',
-            'Sự trùng lặp dữ liệu',
-            'Giao diện người dùng',
-          ],
-          correctIndex: 0,
-        ),
-        VocabItem(
-          word: 'Immutable',
-          phonetic: '/ɪˈmjuːtəbl/',
-          meaning: 'Bất biến, không thể thay đổi trạng thái sau khi khởi tạo',
-          example: 'In Python, a tuple is an immutable sequence type.',
-          options: [
-            'Có thể mở rộng',
-            'Bất biến, không thể sửa đổi',
-            'Chạy song song đa luồng',
-            'Tự động đồng bộ hóa',
-          ],
-          correctIndex: 1,
-        ),
-        VocabItem(
-          word: 'Heuristic',
-          phonetic: '/hjʊˈrɪstɪk/',
-          meaning: 'Phương pháp giải quyết vấn đề dựa trên kinh nghiệm thực nghiệm',
-          example: 'A* search uses a heuristic function to guide pathfinding.',
-          options: [
-            'Thuật toán vét cạn',
-            'Hàm ước lượng kinh nghiệm',
-            'Cơ sở dữ liệu quan hệ',
-            'Lỗi tràn bộ nhớ',
-          ],
-          correctIndex: 1,
-        ),
-      ];
+    VocabItem(
+      word: 'Prerequisite',
+      phonetic: '/ˌpriːˈrekwɪzɪt/',
+      meaning: 'Điều kiện tiên quyết, kiến thức nền tảng bắt buộc',
+      example: 'Data structures is a prerequisite for advanced algorithms.',
+      options: [
+        'Điều kiện tiên quyết',
+        'Kết quả cuối cùng',
+        'Sự trùng lặp dữ liệu',
+        'Giao diện người dùng',
+      ],
+      correctIndex: 0,
+    ),
+    VocabItem(
+      word: 'Immutable',
+      phonetic: '/ɪˈmjuːtəbl/',
+      meaning: 'Bất biến, không thể thay đổi trạng thái sau khi khởi tạo',
+      example: 'In Python, a tuple is an immutable sequence type.',
+      options: [
+        'Có thể mở rộng',
+        'Bất biến, không thể sửa đổi',
+        'Chạy song song đa luồng',
+        'Tự động đồng bộ hóa',
+      ],
+      correctIndex: 1,
+    ),
+    VocabItem(
+      word: 'Heuristic',
+      phonetic: '/hjʊˈrɪstɪk/',
+      meaning: 'Phương pháp giải quyết vấn đề dựa trên kinh nghiệm thực nghiệm',
+      example: 'A* search uses a heuristic function to guide pathfinding.',
+      options: [
+        'Thuật toán vét cạn',
+        'Hàm ước lượng kinh nghiệm',
+        'Cơ sở dữ liệu quan hệ',
+        'Lỗi tràn bộ nhớ',
+      ],
+      correctIndex: 1,
+    ),
+  ];
 }

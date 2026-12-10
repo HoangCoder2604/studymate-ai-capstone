@@ -32,6 +32,11 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+firebase-debug.log*
+firestore-debug.log*
+.env
+/backend/.venv/
+/backend/**/__pycache__/
 
 # Symbolication related
 app.*.symbols

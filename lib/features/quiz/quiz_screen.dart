@@ -18,9 +18,12 @@ class QuizScreen extends ConsumerStatefulWidget {
 
 class _QuizScreenState extends ConsumerState<QuizScreen> {
   int _index = 0;
+  bool _saving = false;
   final Map<int, int> _answers = {};
 
-  void _finish() {
+  Future<void> _finish() async {
+    if (_saving) return;
+    setState(() => _saving = true);
     int score = 0;
     for (int i = 0; i < widget.questions.length; i++) {
       if (_answers[i] == widget.questions[i].correctIndex) score++;
@@ -28,14 +31,24 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     final result = QuizResultModel(
       id: 'res_${DateTime.now().millisecondsSinceEpoch}',
       quizTitle: widget.title,
+      subjectName: widget.title,
       score: score,
       totalQuestions: widget.questions.length,
+      durationSeconds: 0,
       completedAt: DateTime.now(),
       questions: widget.questions,
       userAnswers: Map.from(_answers),
     );
-    ref.read(studyRepositoryProvider).saveResult(result);
-    context.pushReplacement('/quiz-result', extra: result);
+    try {
+      await ref.read(studyRepositoryProvider).saveResult(result);
+      if (mounted) context.pushReplacement('/quiz-result/${result.id}');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không lưu được kết quả. Hãy thử lại.')),
+      );
+    }
   }
 
   @override
@@ -108,8 +121,10 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(q.options[optIdx],
-                              style: const TextStyle(fontSize: 14)),
+                          child: Text(
+                            q.options[optIdx],
+                            style: const TextStyle(fontSize: 14),
+                          ),
                         ),
                       ],
                     ),

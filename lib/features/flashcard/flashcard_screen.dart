@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/figma_scaffold.dart';
-import '../../data/repositories/study_repository.dart';
+import '../../data/providers/study_providers.dart';
 
 class FlashcardScreen extends ConsumerStatefulWidget {
   const FlashcardScreen({super.key});
@@ -18,7 +18,12 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cards = ref.watch(studyRepositoryProvider).getFlashcards();
+    final cards = ref.watch(flashcardsProvider);
+    if (cards.isEmpty) {
+      return const FigmaScaffold(
+        body: Center(child: Text('Chưa có thẻ ghi nhớ.')),
+      );
+    }
     final card = cards[_idx];
 
     return FigmaScaffold(
@@ -51,12 +56,15 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen> {
                       ),
                       child: Transform(
                         alignment: Alignment.center,
-                        transform: Matrix4.identity()..rotateY(showBack ? pi : 0),
+                        transform: Matrix4.identity()
+                          ..rotateY(showBack ? pi : 0),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              showBack ? 'ĐÁP ÁN & GIẢI THÍCH' : 'CÂU HỎI / THUẬT NGỮ',
+                              showBack
+                                  ? 'ĐÁP ÁN & GIẢI THÍCH'
+                                  : 'CÂU HỎI / THUẬT NGỮ',
                               style: const TextStyle(
                                 color: Color(0xFF64748B),
                                 fontSize: 11,
@@ -76,9 +84,11 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen> {
                             ),
                             const SizedBox(height: 20),
                             Text(
-                              card.hint,
+                              card.example,
                               style: const TextStyle(
-                                  color: Color(0xFF64748B), fontSize: 12),
+                                color: Color(0xFF64748B),
+                                fontSize: 12,
+                              ),
                             ),
                           ],
                         ),
@@ -103,9 +113,9 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen> {
                     color: AppTheme.cardDark,
                     onPressed: _idx > 0
                         ? () => setState(() {
-                              _idx--;
-                              _flipped = false;
-                            })
+                            _idx--;
+                            _flipped = false;
+                          })
                         : null,
                   ),
                 ),
@@ -115,9 +125,9 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen> {
                     label: 'Thẻ tiếp theo',
                     onPressed: _idx < cards.length - 1
                         ? () => setState(() {
-                              _idx++;
-                              _flipped = false;
-                            })
+                            _idx++;
+                            _flipped = false;
+                          })
                         : null,
                   ),
                 ),

@@ -17,55 +17,14 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
   String _query = '';
 
   void _showAddSubjectSheet() {
-    final nameCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppTheme.cardDark,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Thêm môn học mới',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 14),
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(hintText: 'Tên môn học...'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: descCtrl,
-              decoration: const InputDecoration(hintText: 'Mô tả học phần...'),
-            ),
-            const SizedBox(height: 16),
-            FigmaPrimaryButton(
-              label: 'Lưu môn học',
-              onPressed: () {
-                if (nameCtrl.text.trim().isNotEmpty) {
-                  ref.read(subjectsProvider.notifier).addSubject(
-                        nameCtrl.text.trim(),
-                        descCtrl.text.trim().isEmpty
-                            ? 'Tài liệu môn học & bộ câu hỏi AI'
-                            : descCtrl.text.trim(),
-                      );
-                  Navigator.pop(ctx);
-                }
-              },
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => const _AddSubjectSheet(),
     );
   }
 
@@ -75,6 +34,10 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
         .watch(subjectsProvider)
         .where((s) => s.name.toLowerCase().contains(_query.toLowerCase()))
         .toList();
+    final noteCounts = <String, int>{};
+    for (final note in ref.watch(notesProvider)) {
+      noteCounts.update(note.subjectId, (count) => count + 1, ifAbsent: () => 1);
+    }
 
     return FigmaScaffold(
       orbColor: AppTheme.accentBlue,
@@ -101,7 +64,7 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
                   badge: 'Học phần',
                   badgeColor: AppTheme.accentBlue,
                   title: sub.name,
-                  subtitle: sub.progressText,
+                  subtitle: '${noteCounts[sub.id] ?? 0} ghi chú',
                   trailing: const Icon(Icons.chevron_right,
                       color: AppTheme.textSecondary),
                   onTap: () => context.push('/subject-detail/${sub.id}'),
@@ -112,6 +75,91 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
             label: 'Thêm môn học / tạo ghi chú',
             icon: Icons.add,
             onPressed: _showAddSubjectSheet,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddSubjectSheet extends ConsumerStatefulWidget {
+  const _AddSubjectSheet();
+
+  @override
+  ConsumerState<_AddSubjectSheet> createState() => _AddSubjectSheetState();
+}
+
+class _AddSubjectSheetState extends ConsumerState<_AddSubjectSheet> {
+  final _name = TextEditingController();
+  final _description = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    if (name.isEmpty || _saving) return;
+    final description = _description.text.trim();
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(subjectsProvider.notifier).addSubject(
+            name,
+            description.isEmpty
+                ? 'Tài liệu môn học & bộ câu hỏi AI'
+                : description,
+          );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'Không lưu được môn học. Hãy thử lại.';
+      });
+      return;
+    }
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Thêm môn học mới',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _name,
+            decoration: const InputDecoration(hintText: 'Tên môn học...'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _description,
+            decoration: const InputDecoration(hintText: 'Mô tả học phần...'),
+          ),
+          if (_error != null)
+            Text(_error!, style: const TextStyle(color: AppTheme.accentRose)),
+          const SizedBox(height: 16),
+          FigmaPrimaryButton(
+            label: _saving ? 'Đang lưu môn học…' : 'Lưu môn học',
+            onPressed: _saving ? null : _save,
           ),
         ],
       ),
@@ -130,6 +178,7 @@ class SubjectDetailScreen extends ConsumerWidget {
         .watch(notesProvider)
         .where((n) => n.subjectId == subject.id)
         .toList();
+    final progress = ref.watch(subjectQuizProgressProvider)[subject.id] ?? 0;
 
     return FigmaScaffold(
       orbColor: AppTheme.accentBlue,
@@ -147,8 +196,8 @@ class SubjectDetailScreen extends ConsumerWidget {
           FigmaSectionCard(
             badge: 'Tiến độ hoàn thành',
             badgeColor: AppTheme.accentBlue,
-            title: '${(subject.mastery * 100).round()}% mục tiêu học phần',
-            subtitle: subject.progressText,
+            title: '${(progress * 100).round()}% mục tiêu học phần',
+            subtitle: '${notes.length} ghi chú',
           ),
           const SizedBox(height: 18),
           Row(
@@ -169,7 +218,8 @@ class SubjectDetailScreen extends ConsumerWidget {
           if (notes.isEmpty)
             const FigmaSectionCard(
               title: 'Chưa có ghi chú nào',
-              subtitle: 'Bấm "Thêm bài" để tạo ghi chú đầu tiên cho môn học này.',
+              subtitle:
+                  'Bấm "Thêm bài" để tạo ghi chú đầu tiên cho môn học này.',
             )
           else
             ...notes.map((n) => Padding(

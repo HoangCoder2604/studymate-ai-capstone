@@ -17,3 +17,11 @@ Sau đó chạy lại `flutter run`, icon **StudyMate AI** sẽ xuất hiện ng
 - **Quiz nâng cao**: Hướng dẫn trước khi làm bài -> Làm bài (có Tạm dừng bài trắc nghiệm) -> Hoàn thành & Giải thích chi tiết.
 - **Flashcard & Từ vựng học thuật**: Chi tiết bộ thẻ -> Thẻ đang học (lật 3D) -> Đánh giá mức độ ghi nhớ (Quên / Khó / Tốt / Dễ - Spaced Repetition) -> Tạo thẻ mới -> Từ vựng học thuật & Luyện từ vựng.
 - **Thống kê & Cá nhân**: Phân tích theo môn, Thành tích học tập (huy hiệu), Hồ sơ, Chỉnh sửa hồ sơ, Cài đặt & Quyền riêng tư, Giao diện & Ngôn ngữ.
+
+## 3. Bàn giao phần Firebase, Database và Offline-First
+
+- Firebase Authentication quản lý tài khoản. Drift lưu dữ liệu học tập theo tài khoản trên thiết bị và giữ hàng đợi đồng bộ hai chiều với Firestore. Khi hai thiết bị sửa cùng ghi chú, người dùng có thể xem và xử lý bản xung đột.
+- Nhóm dùng **Cloudinary thay cho Firebase Storage** để lưu ảnh ghi chú trong `studymate/notes`. Firestore lưu thông tin đính kèm. Backend xác thực tài khoản sở hữu ghi chú trước khi tải hoặc trả ảnh. Xem [hướng dẫn cấu hình backend](backend/README.md).
+- SharedPreferences lưu lựa chọn ngôn ngữ và nhắc học trên thiết bị. Tiến độ từng môn được tính từ kết quả quiz đã lưu.
+
+Chạy `flutter test` để kiểm tra mã. Build APK Release với cấu hình HTTPS hiện có bằng `flutter build apk --release --dart-define-from-file=config/production.json`. APK Release đã được cài sạch và kiểm thử đăng nhập, mở lại dữ liệu ngoại tuyến và đồng bộ lại trên máy ảo Android 34.
