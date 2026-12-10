@@ -127,6 +127,84 @@ final subjectQuizProgressProvider = Provider<Map<String, double>>((ref) {
   };
 });
 
+class StudyStats {
+  const StudyStats({
+    required this.averageScoreOutOf10,
+    required this.accuracyRatio,
+    required this.completedQuizzes,
+    required this.streakDays,
+    required this.subjectCount,
+    required this.noteCount,
+    required this.flashcardCount,
+  });
+
+  final double averageScoreOutOf10;
+  final double accuracyRatio;
+  final int completedQuizzes;
+  final int streakDays;
+  final int subjectCount;
+  final int noteCount;
+  final int flashcardCount;
+
+  String get rankTitle {
+    if (completedQuizzes == 0) return 'Người mới bắt đầu 🌱';
+    if (completedQuizzes >= 10 && accuracyRatio >= 0.85) {
+      return 'Bậc thầy StudyMate 👑';
+    }
+    if (completedQuizzes >= 3 && accuracyRatio >= 0.7) {
+      return 'Học giả triển vọng 🏆';
+    }
+    return 'Học viên chăm chỉ 🔥';
+  }
+}
+
+int computeStudyStreakDays(List<DateTime> completedDates, {DateTime? now}) {
+  if (completedDates.isEmpty) return 0;
+  final reference = now ?? DateTime.now();
+  DateTime dayOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+  final uniqueDays = {for (final dt in completedDates) dayOnly(dt)};
+  var cursor = dayOnly(reference);
+  if (!uniqueDays.contains(cursor)) {
+    cursor = cursor.subtract(const Duration(days: 1));
+    if (!uniqueDays.contains(cursor)) return 0;
+  }
+  var streak = 0;
+  while (uniqueDays.contains(cursor)) {
+    streak++;
+    cursor = cursor.subtract(const Duration(days: 1));
+  }
+  return streak;
+}
+
+final studyStatsProvider = Provider<StudyStats>((ref) {
+  final attempts = ref.watch(quizHistoryProvider);
+  final subjects = ref.watch(subjectsProvider);
+  final notes = ref.watch(notesProvider);
+  final flashcards = ref.watch(flashcardsProvider);
+
+  var totalCorrect = 0;
+  var totalQuestions = 0;
+  for (final attempt in attempts) {
+    if (attempt.totalQuestions <= 0) continue;
+    totalCorrect += attempt.score.clamp(0, attempt.totalQuestions);
+    totalQuestions += attempt.totalQuestions;
+  }
+  final ratio = totalQuestions == 0 ? 0.0 : totalCorrect / totalQuestions;
+  final streak = computeStudyStreakDays([
+    for (final attempt in attempts) attempt.completedAt,
+  ]);
+
+  return StudyStats(
+    averageScoreOutOf10: ratio * 10.0,
+    accuracyRatio: ratio,
+    completedQuizzes: attempts.length,
+    streakDays: streak,
+    subjectCount: subjects.length,
+    noteCount: notes.length,
+    flashcardCount: flashcards.length,
+  );
+});
+
 final savedQuizzesProvider = StreamProvider<List<SavedQuiz>>((ref) {
   return ref.watch(studyRepositoryProvider).watchQuizzes();
 });
@@ -219,6 +297,7 @@ final notificationsProvider =
 final studyPreferencesProvider = Provider<SharedPreferences?>((ref) => null);
 const _languageKey = 'study.language';
 const _dailyReminderKey = 'study.dailyReminder';
+const _interestsKey = 'study.interests';
 
 class UserProfileState {
   final String name;
@@ -283,6 +362,9 @@ class UserProfileNotifier extends StateNotifier<UserProfileState> {
     if (name != null || goal != null) {
       await _repository.saveProfile(name: name, goal: goal);
     }
+    if (interests != null) {
+      await _preferences?.setStringList(_interestsKey, interests);
+    }
     if (mounted) {
       state = state.copyWith(email: email, interests: interests);
     }
@@ -313,13 +395,18 @@ final userProfileProvider =
     StateNotifierProvider<UserProfileNotifier, UserProfileState>((ref) {
       final profile = ref.read(localProfileProvider).valueOrNull;
       final preferences = ref.watch(studyPreferencesProvider);
+      final displayName = ref.watch(accountDisplayNameProvider)?.trim();
+      final savedInterests = preferences?.getStringList(_interestsKey);
       final notifier = UserProfileNotifier(
         ref.watch(studyRepositoryProvider),
         preferences,
         UserProfileState().copyWith(
           email: ref.watch(accountEmailProvider),
-          name: profile?.name,
+          name: profile?.name ?? (displayName?.isNotEmpty == true ? displayName : null),
           goal: profile?.goal,
+          interests: savedInterests != null && savedInterests.isNotEmpty
+              ? savedInterests
+              : null,
           language: preferences?.getString(_languageKey),
           dailyReminder: preferences?.getBool(_dailyReminderKey),
         ),

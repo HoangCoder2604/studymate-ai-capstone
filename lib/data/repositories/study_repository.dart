@@ -255,11 +255,22 @@ class StudyRepository {
         );
   }
 
-  Future<void> deleteSubject(String id) async {
+  Future<void> deleteSubject(String id) => _database.transaction(() async {
+    final childNotes = await (_database.select(
+      _database.localNotes,
+    )..where((note) => note.subjectId.equals(id))).get();
+    for (final note in childNotes) {
+      await _ensureNoteIsNotResolving(note.id);
+    }
+    if (childNotes.isNotEmpty) {
+      await (_database.delete(
+        _database.localNotes,
+      )..where((note) => note.subjectId.equals(id))).go();
+    }
     await (_database.delete(
       _database.localSubjects,
     )..where((subject) => subject.id.equals(id))).go();
-  }
+  });
 
   Stream<List<NoteModel>> watchNotes() {
     final notes = _database.localNotes;

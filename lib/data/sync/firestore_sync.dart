@@ -9,7 +9,40 @@ import '../local/study_database.dart';
 import '../repositories/study_repository.dart';
 import 'note_conflict.dart';
 
+class SyncRuntimeState {
+  const SyncRuntimeState({
+    this.isSyncing = false,
+    this.lastSyncedAt,
+    this.lastError,
+  });
+
+  final bool isSyncing;
+  final DateTime? lastSyncedAt;
+  final String? lastError;
+
+  SyncRuntimeState copyWith({
+    bool? isSyncing,
+    DateTime? lastSyncedAt,
+    String? lastError,
+    bool clearError = false,
+  }) {
+    return SyncRuntimeState(
+      isSyncing: isSyncing ?? this.isSyncing,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      lastError: clearError ? null : (lastError ?? this.lastError),
+    );
+  }
+}
+
 final firestoreSyncProvider = Provider<FirestoreSync?>((ref) => null);
+
+final syncRuntimeStateProvider = StreamProvider<SyncRuntimeState>((ref) {
+  final sync = ref.watch(firestoreSyncProvider);
+  if (sync == null) {
+    return Stream.value(const SyncRuntimeState());
+  }
+  return sync.statusStream;
+});
 
 final pendingUploadsProvider = StreamProvider<int>((ref) {
   final db = ref.watch(studyDatabaseProvider);
@@ -51,6 +84,28 @@ class FirestoreSync {
   bool _closed = false;
   bool _running = false;
   bool _needsPull = true;
+  SyncRuntimeState _state = const SyncRuntimeState();
+  final _statusController = StreamController<SyncRuntimeState>.broadcast();
+
+  SyncRuntimeState get currentState => _state;
+
+  Stream<SyncRuntimeState> get statusStream async* {
+    yield _state;
+    yield* _statusController.stream;
+  }
+
+  void _emit(SyncRuntimeState next) {
+    _state = next;
+    if (!_statusController.isClosed) {
+      _statusController.add(next);
+    }
+  }
+
+  Future<void> syncNow() async {
+    if (!_active) return;
+    _needsPull = true;
+    await _sync();
+  }
 
   // SQLite retains any unacknowledged rows through process death and logout.
   void start() {
@@ -86,6 +141,7 @@ class FirestoreSync {
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
     }
+    unawaited(_statusController.close());
   }
 
   bool get _active => !_closed && isCurrentAccount();
@@ -93,13 +149,29 @@ class FirestoreSync {
   Future<void> _sync() async {
     if (_running || !_active) return;
     _running = true;
+    _emit(_state.copyWith(isSyncing: true, clearError: true));
+    var hadError = false;
     try {
       // A pull cannot race an upload acknowledgement from the same session.
-      await _uploadPending();
+      final uploadOk = await _uploadPending();
+      if (!uploadOk) hadError = true;
       if (_active) await _resolvePendingNote();
-      if (_active && _needsPull) await _download();
+      if (_active && _needsPull) {
+        final pullOk = await _download();
+        if (!pullOk) hadError = true;
+      }
     } finally {
       _running = false;
+      if (_active) {
+        _emit(
+          _state.copyWith(
+            isSyncing: false,
+            lastSyncedAt: hadError ? _state.lastSyncedAt : DateTime.now(),
+            lastError: hadError ? 'Không thể kết nối Firestore' : null,
+            clearError: !hadError,
+          ),
+        );
+      }
     }
   }
 
@@ -201,14 +273,14 @@ class FirestoreSync {
     return false;
   }
 
-  Future<void> _uploadPending() async {
+  Future<bool> _uploadPending() async {
     try {
       final table = database.syncChanges;
       final query = database.select(table)
         ..orderBy([(row) => OrderingTerm.asc(row.revision)])
         ..limit(24);
       final changes = await query.get();
-      if (changes.isEmpty || !_active) return;
+      if (changes.isEmpty || !_active) return true;
 
       final user = firestore.collection('users').doc(uid);
       final acceptedNotes = await firestore.runTransaction<Map<String, String>>(
@@ -304,7 +376,7 @@ class FirestoreSync {
         timeout: const Duration(seconds: 12),
         maxAttempts: 3,
       );
-      if (!_active) return;
+      if (!_active) return false;
 
       _needsPull = true;
       await database.transaction(() async {
@@ -338,10 +410,13 @@ class FirestoreSync {
           }
         }
       });
+      return true;
     } on Exception {
       // A later tick retries from SQLite. Only a server commit is acknowledged.
+      return false;
     } on StateError {
       // The session may be disposed while a transaction is in flight.
+      return false;
     }
   }
 }

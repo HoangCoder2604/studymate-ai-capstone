@@ -8,11 +8,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../local/study_database.dart';
+import '../repositories/study_repository.dart';
 
 const noteImageLimit = 8 * 1024 * 1024;
 const noteImageCollection = 'noteImages';
 final noteImagesEnabledProvider = Provider<bool>((ref) => false);
 final noteImageSyncProvider = Provider<NoteImageSync?>((ref) => null);
+
+final pendingNoteImagesProvider = StreamProvider<int>((ref) {
+  final db = ref.watch(studyDatabaseProvider);
+  return db
+      .customSelect(
+        'SELECT COUNT(*) AS pending FROM local_note_images WHERE uploaded = 0',
+        readsFrom: {db.localNoteImages},
+      )
+      .watchSingle()
+      .map((row) => row.read<int>('pending'));
+});
 
 Uri? noteImageGatewayUri() {
   const configured = String.fromEnvironment('NOTE_IMAGE_API_URL');
@@ -142,6 +154,11 @@ class NoteImageSync {
     _timer?.cancel();
     unawaited(_watch?.cancel());
     gateway.dispose();
+  }
+
+  Future<void> syncNow() async {
+    if (!_active) return;
+    await _sync();
   }
 
   Future<void> _importMetadata(

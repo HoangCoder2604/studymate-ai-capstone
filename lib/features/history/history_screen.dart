@@ -15,6 +15,7 @@ class HistoryScreen extends ConsumerWidget {
     final savedQuizzes = ref.watch(savedQuizzesProvider);
     final subjects = ref.watch(subjectsProvider);
     final progressBySubject = ref.watch(subjectQuizProgressProvider);
+    final stats = ref.watch(studyStatsProvider);
 
     return FigmaScaffold(
       orbColor: AppTheme.accentBlue,
@@ -28,8 +29,9 @@ class HistoryScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           FigmaHeroBanner(
             badge: 'Danh hiệu hiện tại',
-            title: 'Học giả triển vọng 🏆',
-            subtitle: '${history.length} lượt làm bài đã lưu',
+            title: stats.rankTitle,
+            subtitle:
+                '${stats.completedQuizzes} lượt làm bài • Điểm TB ${stats.averageScoreOutOf10.toStringAsFixed(1)}/10 • Chuỗi ${stats.streakDays} ngày',
           ),
           const SizedBox(height: 18),
           const Text(

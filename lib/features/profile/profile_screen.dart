@@ -6,6 +6,8 @@ import '../../core/widgets/figma_scaffold.dart';
 import '../../data/auth/firebase_auth_providers.dart';
 import '../../data/providers/study_providers.dart';
 import '../../data/sync/firestore_sync.dart';
+import '../../data/sync/note_image_sync.dart';
+import '../tutorial/tutorial_controller.dart';
 
 // Frames Figma: Hồ sơ cá nhân, Chỉnh sửa hồ sơ, Cài đặt & Giao diện/Ngôn ngữ
 class ProfileScreen extends ConsumerWidget {
@@ -42,9 +44,37 @@ class ProfileScreen extends ConsumerWidget {
     final profile = ref.watch(userProfileProvider);
     final leaveAccount = ref.watch(leaveAccountProvider);
     final sync = ref.watch(firestoreSyncProvider);
+    final imageSync = ref.watch(noteImageSyncProvider);
     final pending = sync == null
         ? null
         : ref.watch(pendingUploadsProvider).valueOrNull;
+    final pendingImages = sync == null
+        ? 0
+        : (ref.watch(pendingNoteImagesProvider).valueOrNull ?? 0);
+    final syncState = ref.watch(syncRuntimeStateProvider).valueOrNull;
+
+    String syncSubtitle() {
+      if (sync == null) return 'Dữ liệu cục bộ trên thiết bị.';
+      if (syncState?.isSyncing == true) {
+        return 'Đang đồng bộ dữ liệu với Firestore…';
+      }
+      final parts = <String>[];
+      if (pending == null) {
+        parts.add('Đang kiểm tra hàng đợi đồng bộ…');
+      } else if (pending == 0 && pendingImages == 0) {
+        parts.add('Đã đồng bộ toàn bộ thay đổi của tài khoản này.');
+      } else {
+        if (pending > 0) parts.add('$pending thay đổi chờ gửi Firestore');
+        if (pendingImages > 0) parts.add('$pendingImages ảnh chờ tải lên');
+      }
+      final last = syncState?.lastSyncedAt;
+      if (last != null) {
+        final hh = last.hour.toString().padLeft(2, '0');
+        final mm = last.minute.toString().padLeft(2, '0');
+        parts.add('Lần cuối: $hh:$mm');
+      }
+      return parts.join(' • ');
+    }
 
     return FigmaScaffold(
       body: ListView(
@@ -73,13 +103,45 @@ class ProfileScreen extends ConsumerWidget {
             badge: sync == null ? 'Lưu trên thiết bị' : 'Đồng bộ Firestore',
             badgeColor: AppTheme.accentTeal,
             title: 'Dữ liệu học tập ngoại tuyến',
-            subtitle: sync == null
-                ? 'Dữ liệu cục bộ trên thiết bị.'
-                : switch (pending) {
-                    null => 'Đang kiểm tra hàng đợi đồng bộ…',
-                    0 => 'Đã gửi các thay đổi của tài khoản này.',
-                    _ => '$pending thay đổi đang chờ gửi lên Firestore.',
-                  },
+            subtitle: syncSubtitle(),
+            trailing: sync == null
+                ? null
+                : IconButton(
+                    tooltip: 'Đồng bộ ngay',
+                    icon: Icon(
+                      syncState?.isSyncing == true
+                          ? Icons.hourglass_top_rounded
+                          : Icons.sync_rounded,
+                      color: AppTheme.accentTeal,
+                    ),
+                    onPressed: syncState?.isSyncing == true
+                        ? null
+                        : () {
+                            sync.syncNow();
+                            imageSync?.syncNow();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Đang đồng bộ dữ liệu lên đám mây…'),
+                              ),
+                            );
+                          },
+                  ),
+          ),
+          const SizedBox(height: 12),
+          FigmaSectionCard(
+            badge: 'Hướng dẫn người mới',
+            badgeColor: AppTheme.primaryPurple,
+            title: 'Xem lại hướng dẫn sử dụng',
+            subtitle:
+                'Mở lại phần highlight giới thiệu từng tính năng của StudyMate AI',
+            trailing: const Icon(
+              Icons.help_outline_rounded,
+              color: AppTheme.primaryPurple,
+            ),
+            onTap: () {
+              ref.read(tutorialControllerProvider.notifier).restart();
+              context.go('/home');
+            },
           ),
           const SizedBox(height: 20),
           const Text(

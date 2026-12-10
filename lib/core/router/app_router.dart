@@ -17,6 +17,8 @@ import '../../features/splash/splash_screen.dart';
 import '../../features/subjects/notes_screens.dart';
 import '../../features/subjects/note_conflict_screen.dart';
 import '../../features/subjects/subjects_screen.dart';
+import '../../features/tutorial/tutorial_controller.dart';
+import '../../features/tutorial/tutorial_overlay.dart';
 import '../theme/app_theme.dart';
 
 final appRouter = createAppRouter();
@@ -269,7 +271,7 @@ class _NotFoundFallback extends StatelessWidget {
   }
 }
 
-class MainShell extends StatelessWidget {
+class MainShell extends ConsumerWidget {
   final Widget child;
   const MainShell({super.key, required this.child});
 
@@ -282,42 +284,63 @@ class MainShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: child,
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: AppTheme.cardDark,
-        indicatorColor: AppTheme.primaryPurple.withOpacity(0.22),
-        selectedIndex: _index(context),
-        onDestinationSelected: (i) {
-          if (i == 0) context.go('/home');
-          if (i == 1) context.go('/subjects');
-          if (i == 2) context.go('/history');
-          if (i == 3) context.go('/profile');
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Trang chủ',
+  Widget build(BuildContext context, WidgetRef ref) {
+    final keys = ref.watch(tutorialTargetKeysProvider);
+    final selectedIndex = _index(context);
+    final tutorialActive = ref.watch(
+      tutorialControllerProvider.select((state) => state.isActive),
+    );
+
+    return Stack(
+      children: [
+        Scaffold(
+          body: child,
+          bottomNavigationBar: NavigationBar(
+            backgroundColor: AppTheme.cardDark,
+            indicatorColor: AppTheme.primaryPurple.withValues(alpha: 0.22),
+            selectedIndex: selectedIndex,
+            onDestinationSelected: (i) {
+              if (i == 0) context.go('/home');
+              if (i == 1) context.go('/subjects');
+              if (i == 2) context.go('/history');
+              if (i == 3) context.go('/profile');
+            },
+            destinations: [
+              const NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home_rounded),
+                label: 'Trang chủ',
+              ),
+              NavigationDestination(
+                icon: KeyedSubtree(
+                  key: keys.navSubjectsKey,
+                  child: const Icon(Icons.folder_outlined),
+                ),
+                selectedIcon: const Icon(Icons.folder_rounded),
+                label: 'Môn học',
+              ),
+              NavigationDestination(
+                icon: KeyedSubtree(
+                  key: keys.navHistoryKey,
+                  child: const Icon(Icons.bar_chart_outlined),
+                ),
+                selectedIcon: const Icon(Icons.bar_chart_rounded),
+                label: 'Lịch sử',
+              ),
+              NavigationDestination(
+                icon: KeyedSubtree(
+                  key: keys.navProfileKey,
+                  child: const Icon(Icons.person_outline),
+                ),
+                selectedIcon: const Icon(Icons.person_rounded),
+                label: 'Cá nhân',
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.folder_outlined),
-            selectedIcon: Icon(Icons.folder_rounded),
-            label: 'Môn học',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart_rounded),
-            label: 'Lịch sử',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Cá nhân',
-          ),
-        ],
-      ),
+        ),
+        if (tutorialActive && selectedIndex == 0)
+          const SpotlightTutorialOverlay(),
+      ],
     );
   }
 }

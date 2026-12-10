@@ -17,6 +17,7 @@ class AuthScreen extends ConsumerStatefulWidget {
 
 class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _register = false;
@@ -26,6 +27,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   void dispose() {
+    _name.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -48,10 +50,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           );
         }
       } else if (_register) {
-        await auth.createUserWithEmailAndPassword(
+        final credential = await auth.createUserWithEmailAndPassword(
           email: email,
           password: _password.text,
         );
+        final displayName = _name.text.trim();
+        if (displayName.isNotEmpty) {
+          await credential.user?.updateDisplayName(displayName);
+        }
       } else {
         await auth.signInWithEmailAndPassword(
           email: email,
@@ -110,6 +116,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 children: [
                   Text(title, style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 16),
+                  if (_register && !widget.resetPassword) ...[
+                    TextFormField(
+                      controller: _name,
+                      enabled: !_busy,
+                      textCapitalization: TextCapitalization.words,
+                      autofillHints: const [AutofillHints.name],
+                      decoration: const InputDecoration(
+                        labelText: 'Họ và tên (tùy chọn)',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   TextFormField(
                     controller: _email,
                     enabled: !_busy,

@@ -176,7 +176,9 @@ class _AccountViewState extends State<_AccountView> {
       overrides: [
         studyPreferencesProvider.overrideWithValue(widget.preferences),
         firebaseAuthProvider.overrideWithValue(widget.auth),
+        accountUidProvider.overrideWithValue(uid),
         accountEmailProvider.overrideWithValue(user?.email),
+        accountDisplayNameProvider.overrideWithValue(user?.displayName),
         openLegacyDataProvider.overrideWithValue(
           _signedOut ? widget.openLegacy : null,
         ),
