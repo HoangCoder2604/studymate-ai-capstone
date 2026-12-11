@@ -20,6 +20,7 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
   int _count = 5;
   DifficultyLevel _difficulty = DifficultyLevel.medium;
   bool _isStreaming = false;
+  String? _errorMessage;
   final List<String> _streamLogs = [];
 
   @override
@@ -37,19 +38,29 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
     if (note == null || _isStreaming) return;
     setState(() {
       _isStreaming = true;
+      _errorMessage = null;
       _streamLogs.clear();
     });
 
     try {
-      await for (final log in AiStudyService.streamGenerateQuestions(
-        note,
-        _count,
-        _difficulty,
-      )) {
+      List<QuestionModel>? generatedQuestions;
+      await for (final event in ref
+          .read(aiStudyServiceProvider)
+          .streamGenerateQuiz(note, _count, _difficulty)) {
         if (!mounted) return;
-        setState(() => _streamLogs.add(log));
+        switch (event) {
+          case AiQuizLogEvent(:final message):
+            setState(() => _streamLogs.add(message));
+          case AiQuizResultEvent(:final questions):
+            generatedQuestions = questions;
+        }
       }
       if (!mounted) return;
+      if (generatedQuestions == null || generatedQuestions.isEmpty) {
+        throw const AiServiceException(
+          'Không nhận được câu hỏi nào từ máy chủ AI.',
+        );
+      }
       final id = await ref
           .read(studyRepositoryProvider)
           .saveQuiz(
@@ -57,14 +68,18 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
             subjectName: note.subjectName,
             subjectId: note.subjectId,
             difficulty: _difficulty.label,
-            questions: AiStudyService.buildQuestionsFromNote(note, _count),
+            questions: generatedQuestions,
           );
       if (mounted) context.push('/quiz-intro/$id');
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Không tạo và lưu được bộ câu hỏi.')),
-        );
+        final message = error is AiServiceException
+            ? error.message
+            : 'Không tạo và lưu được bộ câu hỏi.';
+        setState(() => _errorMessage = message);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) setState(() => _isStreaming = false);
@@ -82,7 +97,7 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           const FigmaHeroBanner(
-            badge: 'FastAPI + Ollama Streaming',
+            badge: 'FastAPI + Gemini Streaming',
             title: 'Thiết lập bài kiểm tra AI',
             subtitle:
                 'Chọn ghi chú nguồn, số lượng 5–10 câu và mức độ thử thách.',
@@ -163,6 +178,16 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
             icon: Icons.auto_awesome,
             onPressed: _isStreaming || selectedNote == null ? null : _generate,
           ),
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 14),
+            FigmaSectionCard(
+              badge: 'Lỗi kết nối AI',
+              badgeColor: AppTheme.accentRose,
+              title: 'Không thể tạo bộ câu hỏi',
+              subtitle: _errorMessage!,
+              borderColor: AppTheme.accentRose.withValues(alpha: 0.6),
+            ),
+          ],
           if (_streamLogs.isNotEmpty) ...[
             const SizedBox(height: 24),
             Container(

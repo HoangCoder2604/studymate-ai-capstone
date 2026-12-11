@@ -31,12 +31,15 @@ CLOUDINARY_FOLDER = "studymate/notes"
 bearer = HTTPBearer(auto_error=False)
 
 app = FastAPI()
-web_origin = os.getenv("ATTACHMENT_WEB_ORIGIN")
-if web_origin:
-    app.add_middleware(
-        CORSMiddleware, allow_origins=[web_origin],
-        allow_methods=["GET", "PUT"], allow_headers=["Authorization", "Content-Type"],
-    )
+raw_origins = os.getenv("ATTACHMENT_WEB_ORIGIN", "")
+web_origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=web_origins,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 
 @app.get("/healthz", include_in_schema=False)
@@ -216,3 +219,11 @@ def read(note_id: str, image_id: str, identity=Depends(account)):
         download_image(key), media_type="image/jpeg",
         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
     )
+
+
+try:
+    from .ai_routes import create_ai_router
+except ImportError:
+    from ai_routes import create_ai_router
+
+app.include_router(create_ai_router(account))
