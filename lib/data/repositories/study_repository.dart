@@ -24,6 +24,113 @@ class StudyRepository {
   final StudyDatabase _database;
   static const _uuid = Uuid();
 
+  Stream<List<LocalStudyTask>> watchStudyTasks() {
+    final query = _database.select(_database.localStudyTasks)
+      ..orderBy([
+        (task) => OrderingTerm.desc(task.completedAt),
+        (task) => OrderingTerm.desc(task.createdAt),
+        (task) => OrderingTerm.asc(task.id),
+      ]);
+    return query.watch();
+  }
+
+  Future<void> addStudyTask(String title) async {
+    final trimmedTitle = title.trim();
+    if (trimmedTitle.isEmpty) return;
+    await _database
+        .into(_database.localStudyTasks)
+        .insert(
+          LocalStudyTasksCompanion.insert(
+            id: _uuid.v4(),
+            title: trimmedTitle,
+            createdAt: DateTime.now(),
+          ),
+        );
+  }
+
+  Future<void> setStudyTaskCompleted(String id, bool completed) async {
+    final update = _database.update(_database.localStudyTasks)
+      ..where((task) => task.id.equals(id));
+    await update.write(
+      LocalStudyTasksCompanion(
+        completedAt: Value(completed ? DateTime.now() : null),
+      ),
+    );
+  }
+
+  Future<void> renameStudyTask(String id, String title) async {
+    final trimmedTitle = title.trim();
+    if (trimmedTitle.isEmpty) return;
+    final update = _database.update(_database.localStudyTasks)
+      ..where((task) => task.id.equals(id));
+    await update.write(LocalStudyTasksCompanion(title: Value(trimmedTitle)));
+  }
+
+  Future<void> clearCompletedStudyTasks() async {
+    final delete = _database.delete(_database.localStudyTasks)
+      ..where((task) => task.completedAt.isNotNull());
+    await delete.go();
+  }
+
+  Stream<List<LocalStudySession>> watchStudySchedule() {
+    return _database.select(_database.localStudySessions).watch().map((
+      sessions,
+    ) {
+      // A mask's lowest set bit identifies its first scheduled weekday.
+      int firstDay(LocalStudySession session) =>
+          session.weekdayMask & -session.weekdayMask;
+
+      return [...sessions]..sort((a, b) {
+        final dayOrder = firstDay(a).compareTo(firstDay(b));
+        if (dayOrder != 0) return dayOrder;
+        final timeOrder = a.startMinute.compareTo(b.startMinute);
+        return timeOrder == 0 ? a.id.compareTo(b.id) : timeOrder;
+      });
+    });
+  }
+
+  Future<void> saveStudySession({
+    String? id,
+    required String title,
+    required int weekdayMask,
+    required int startMinute,
+    required int endMinute,
+    required String details,
+  }) async {
+    final trimmedTitle = title.trim();
+    if (trimmedTitle.isEmpty ||
+        weekdayMask < 1 ||
+        weekdayMask > 0x7f ||
+        startMinute < 0 ||
+        endMinute >= 24 * 60 ||
+        startMinute >= endMinute) {
+      throw ArgumentError('Invalid weekly study session');
+    }
+    final sessions = _database.localStudySessions;
+    final values = LocalStudySessionsCompanion(
+      title: Value(trimmedTitle),
+      weekdayMask: Value(weekdayMask),
+      startMinute: Value(startMinute),
+      endMinute: Value(endMinute),
+      details: Value(details.trim()),
+    );
+    if (id == null) {
+      await _database
+          .into(sessions)
+          .insert(values.copyWith(id: Value(_uuid.v4())));
+    } else {
+      await (_database.update(
+        sessions,
+      )..where((row) => row.id.equals(id))).write(values);
+    }
+  }
+
+  Future<void> deleteStudySession(String id) async {
+    await (_database.delete(
+      _database.localStudySessions,
+    )..where((row) => row.id.equals(id))).go();
+  }
+
   Stream<List<FlashcardModel>> watchFlashcards() {
     final query = _database.select(_database.localFlashcards)
       ..orderBy([(card) => OrderingTerm.asc(card.rowId)]);

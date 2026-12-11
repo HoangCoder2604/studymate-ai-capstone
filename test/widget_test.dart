@@ -76,7 +76,7 @@ void main() {
     await tapText('Lưu môn học');
     expect(cardSubtitle('Vật lý offline'), '0 ghi chú');
     await tapText('Vật lý offline');
-    expect(cardSubtitle('Tiến độ hoàn thành'), '0 ghi chú');
+    expect(cardSubtitle('Tỉ lệ trả lời đúng'), '0 ghi chú');
     await tapText('Thêm bài');
     await fillField('Ví dụ: Vòng lặp trong Python', 'Định luật Newton');
     await fillField(
@@ -84,14 +84,14 @@ void main() {
       'Lực bằng khối lượng nhân gia tốc.',
     );
     await tapText('Lưu ghi chú (Offline-First)');
-    expect(cardSubtitle('Tiến độ hoàn thành'), '1 ghi chú');
+    expect(cardSubtitle('Tỉ lệ trả lời đúng'), '1 ghi chú');
     await closeApp(database);
 
     database = await openApp();
     expect(find.text('Lập trình Python'), findsOneWidget);
     expect(cardSubtitle('Vật lý offline'), '1 ghi chú');
     await tapText('Vật lý offline');
-    expect(cardSubtitle('Tiến độ hoàn thành'), '1 ghi chú');
+    expect(cardSubtitle('Tỉ lệ trả lời đúng'), '1 ghi chú');
     expect(find.text('Động lực học'), findsOneWidget);
     await tapText('Định luật Newton');
     expect(find.text('Lực bằng khối lượng nhân gia tốc.'), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
     await tapText('Định luật II Newton');
     await tester.tap(find.byIcon(Icons.delete_outline));
     await tester.pumpAndSettle();
-    expect(cardSubtitle('Tiến độ hoàn thành'), '0 ghi chú');
+    expect(cardSubtitle('Tỉ lệ trả lời đúng'), '0 ghi chú');
     await closeApp(database);
 
     database = await openApp();
@@ -167,7 +167,7 @@ void main() {
     await openApp('/profile');
     appRouter.go('/subject-detail/py');
     await tester.pumpAndSettle();
-    expect(find.text('0% mục tiêu học phần'), findsOneWidget);
+    expect(find.text('0%'), findsOneWidget);
     appRouter.go('/profile');
     await tester.pumpAndSettle();
     await tap(find.byIcon(Icons.edit_outlined));
@@ -202,7 +202,7 @@ void main() {
     expect(find.text('100% — 5/5 câu đúng'), findsOneWidget);
     appRouter.go('/subject-detail/py');
     await tester.pumpAndSettle();
-    expect(find.text('100% mục tiêu học phần'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
     await closeApp();
 
     await openApp('/history');
@@ -211,7 +211,7 @@ void main() {
     expect(find.textContaining('Giải thích:'), findsWidgets);
     appRouter.go('/subject-detail/py');
     await tester.pumpAndSettle();
-    expect(find.text('100% mục tiêu học phần'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
     appRouter.go('/profile');
     await tester.pumpAndSettle();
     expect(find.text('Quyền'), findsOneWidget);

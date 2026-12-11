@@ -1,95 +1,296 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../core/l10n/study_localizations.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/figma_scaffold.dart';
+import '../../data/local/study_database.dart';
+import '../../data/repositories/study_repository.dart';
+import 'weekly_study_schedule.dart';
 
-// Frames Figma: Nhiệm vụ hôm nay & Lịch học tuần
-class StudyTasksAndScheduleScreen extends StatefulWidget {
+final _studyTasksProvider = StreamProvider.autoDispose<List<LocalStudyTask>>(
+  (ref) => ref.watch(studyRepositoryProvider).watchStudyTasks(),
+);
+
+class StudyTasksAndScheduleScreen extends ConsumerWidget {
   const StudyTasksAndScheduleScreen({super.key});
 
-  @override
-  State<StudyTasksAndScheduleScreen> createState() =>
-      _StudyTasksAndScheduleScreenState();
-}
+  Future<void> _editTask(
+    BuildContext context,
+    StudyRepository repository, {
+    LocalStudyTask? task,
+  }) async {
+    var draft = task?.title ?? '';
+    final title = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) {
+          void submit() {
+            if (draft.isNotEmpty) Navigator.pop(dialogContext, draft);
+          }
 
-class _StudyTasksAndScheduleScreenState
-    extends State<StudyTasksAndScheduleScreen> {
-  final List<Map<String, dynamic>> _tasks = [
-    {
-      'title': 'Hoàn thành 10 câu Quiz Lập trình Python',
-      'sub': 'Ưu tiên cao • 15 phút',
-      'done': true,
-    },
-    {
-      'title': 'Ôn tập 15 thẻ Flashcard Cấu trúc dữ liệu',
-      'sub': 'Ghi nhớ chủ động • 10 phút',
-      'done': false,
-    },
-    {
-      'title': 'Tóm tắt ghi chú chương 3 Toán cao cấp',
-      'sub': 'Dùng AI Study Summary • 20 phút',
-      'done': false,
-    },
-  ];
+          return AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 20,
+            ),
+            constraints: const BoxConstraints(maxWidth: 500),
+            scrollable: true,
+            title: Text(
+              context.tr(task == null ? 'Thêm nhiệm vụ' : 'Chỉnh sửa nhiệm vụ'),
+            ),
+            content: SizedBox(
+              width: 452,
+              child: TextFormField(
+                initialValue: task?.title,
+                autofocus: task == null,
+                minLines: 4,
+                maxLines: 4,
+                keyboardType: TextInputType.multiline,
+                textCapitalization: TextCapitalization.sentences,
+                textAlignVertical: TextAlignVertical.top,
+                decoration: InputDecoration(
+                  labelText: context.tr('Tên nhiệm vụ'),
+                  alignLabelWithHint: true,
+                ),
+                onChanged: (text) => setState(() => draft = text.trim()),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(context.tr('Hủy')),
+              ),
+              FilledButton(
+                onPressed: draft.isEmpty ? null : submit,
+                child: Text(context.tr(task == null ? 'Thêm' : 'Lưu thay đổi')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (title == null || !context.mounted) return;
+    await _saveTask(
+      context,
+      () => task == null
+          ? repository.addStudyTask(title)
+          : repository.renameStudyTask(task.id, title),
+    );
+  }
+
+  Future<void> _confirmClearCompleted(
+    BuildContext context,
+    StudyRepository repository,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.tr('Xóa nhiệm vụ đã hoàn thành?')),
+        content: Text(
+          dialogContext.tr('Tất cả nhiệm vụ đã hoàn thành sẽ bị xóa.'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(dialogContext.tr('Hủy')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(dialogContext.tr('Xóa')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await _saveTask(context, repository.clearCompletedStudyTasks);
+  }
+
+  Future<void> _saveTask(
+    BuildContext context,
+    Future<void> Function() save,
+  ) async {
+    try {
+      await save();
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.tr('Không lưu được nhiệm vụ. Hãy thử lại.')),
+        ),
+      );
+    }
+  }
+
+  Widget _taskTile(
+    BuildContext context,
+    StudyRepository repository,
+    LocalStudyTask task,
+  ) {
+    final completedAt = task.completedAt;
+    return Card(
+      key: ValueKey(task.id),
+      margin: const EdgeInsets.only(bottom: 8),
+      color: AppTheme.cardDark,
+      child: Row(
+        children: [
+          Checkbox(
+            value: completedAt != null,
+            activeColor: AppTheme.accentTeal,
+            semanticLabel: context.tr('Hoàn thành nhiệm vụ {0}', [task.title]),
+            onChanged: (checked) => _saveTask(
+              context,
+              () => repository.setStudyTaskCompleted(task.id, checked == true),
+            ),
+          ),
+          Expanded(
+            child: InkWell(
+              onTap: () => _editTask(context, repository, task: task),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 12, 16, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            task.title,
+                            style: completedAt == null
+                                ? null
+                                : const TextStyle(
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                          ),
+                          if (completedAt != null)
+                            Text(
+                              context.tr('Ngày hoàn thành: {0}', [
+                                MaterialLocalizations.of(
+                                  context,
+                                ).formatMediumDate(completedAt),
+                              ]),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.edit_outlined,
+                      size: 16,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) {
-    final completed = _tasks.where((t) => t['done'] == true).length;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tasks = ref.watch(_studyTasksProvider);
+    final repository = ref.watch(studyRepositoryProvider);
 
     return FigmaScaffold(
       orbColor: AppTheme.accentTeal,
-      appBar: AppBar(title: const Text('Nhiệm vụ & Lịch học tuần')),
+      appBar: AppBar(title: Text(context.tr('Nhiệm vụ & Lịch học tuần'))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          FigmaHeroBanner(
-            badge: 'Nhiệm vụ hôm nay',
-            title: '$completed / ${_tasks.length} nhiệm vụ đã hoàn thành',
-            subtitle: 'Duy trì thói quen học đều đặn để giữ chuỗi 12 ngày streak!',
-            color: AppTheme.accentTeal,
-            textColor: Colors.black,
-          ),
-          const SizedBox(height: 16),
-          ...List.generate(_tasks.length, (i) {
-            final item = _tasks[i];
-            final done = item['done'] as bool;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: FigmaSectionCard(
-                badge: done ? 'Đã xong' : 'Cần làm',
-                badgeColor: done ? AppTheme.accentTeal : AppTheme.accentAmber,
-                title: item['title'] as String,
-                subtitle: item['sub'] as String,
-                trailing: Checkbox(
-                  value: done,
-                  activeColor: AppTheme.accentTeal,
-                  onChanged: (v) => setState(() => _tasks[i]['done'] = v ?? false),
+          tasks.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => Column(
+              children: [
+                Text(context.tr('Không mở được danh sách nhiệm vụ.')),
+                TextButton(
+                  onPressed: () => ref.invalidate(_studyTasksProvider),
+                  child: Text(context.tr('Thử lại')),
                 ),
-                onTap: () => setState(() => _tasks[i]['done'] = !done),
-              ),
-            );
-          }),
-          const SizedBox(height: 14),
-          const Text('Lịch học tuần này',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 10),
-          const FigmaSectionCard(
-            badge: 'Thứ 2 – Thứ 4',
-            badgeColor: AppTheme.primaryPurple,
-            title: 'Lập trình Python & Cấu trúc dữ liệu',
-            subtitle: '20:00 – 21:30 • Luyện Quiz AI & Flashcard',
+              ],
+            ),
+            data: (items) {
+              final pending = items.where((task) => task.completedAt == null);
+              final completed = items.where((task) => task.completedAt != null);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          context.tr('Nhiệm vụ'),
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          context.tr('{0} / {1} đã hoàn thành', [
+                            completed.length,
+                            items.length,
+                          ]),
+                          textAlign: TextAlign.end,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => _editTask(context, repository),
+                    icon: const Icon(Icons.add_task),
+                    label: Text(context.tr('Thêm nhiệm vụ')),
+                  ),
+                  const SizedBox(height: 12),
+                  if (pending.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text(context.tr('Chưa có nhiệm vụ cần làm.')),
+                    ),
+                  for (final task in pending)
+                    _taskTile(context, repository, task),
+                  if (completed.isNotEmpty)
+                    ExpansionTile(
+                      initiallyExpanded: true,
+                      tilePadding: EdgeInsets.zero,
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              context.tr('Đã hoàn thành ({0})', [
+                                completed.length,
+                              ]),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: context.tr('Xóa nhiệm vụ đã hoàn thành'),
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () =>
+                                _confirmClearCompleted(context, repository),
+                          ),
+                        ],
+                      ),
+                      children: [
+                        for (final task in completed)
+                          _taskTile(context, repository, task),
+                      ],
+                    ),
+                ],
+              );
+            },
           ),
-          const SizedBox(height: 10),
-          const FigmaSectionCard(
-            badge: 'Thứ 5 – Chủ nhật',
-            badgeColor: AppTheme.accentBlue,
-            title: 'Toán cao cấp & Tiếng Anh học thuật',
-            subtitle: '19:30 – 21:00 • Tóm tắt tài liệu & Từ vựng',
-          ),
+          const SizedBox(height: 20),
+          const WeeklyStudySchedule(),
           const SizedBox(height: 18),
           FigmaPrimaryButton(
-            label: 'Mở đồng hồ tập trung Pomodoro',
+            label: context.tr('Mở đồng hồ tập trung Pomodoro'),
             color: AppTheme.accentBlue,
             icon: Icons.timer_outlined,
             onPressed: () => context.push('/pomodoro'),
@@ -144,14 +345,16 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const FigmaHeroBanner(
-              badge: 'Tổng kết phiên học',
-              title: 'Hoàn thành phiên tập trung! 🎉',
-              subtitle: 'Bạn đã giữ tập trung sâu 25 phút (+50 điểm kinh nghiệm).',
+            FigmaHeroBanner(
+              badge: context.tr("Tổng kết phiên học"),
+              title: context.tr("Hoàn thành phiên tập trung! 🎉"),
+              subtitle: context.tr(
+                "Bạn đã giữ tập trung sâu 25 phút (+50 điểm kinh nghiệm).",
+              ),
             ),
             const SizedBox(height: 18),
             FigmaPrimaryButton(
-              label: 'Tiếp tục làm Quiz kiểm tra',
+              label: context.tr("Tiếp tục làm Quiz kiểm tra"),
               onPressed: () {
                 Navigator.pop(ctx);
                 context.push('/ai-generator');
@@ -179,15 +382,17 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
   Widget build(BuildContext context) {
     return FigmaScaffold(
       orbColor: AppTheme.accentBlue,
-      appBar: AppBar(title: const Text('Đồng hồ tập trung')),
+      appBar: AppBar(title: Text(context.tr("Đồng hồ tập trung"))),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const FigmaHeroBanner(
+            FigmaHeroBanner(
               badge: 'Pomodoro Mode',
-              title: 'Tập trung sâu 25 phút',
-              subtitle: 'Tạm gác xao nhãng để hoàn thành mục tiêu học tập.',
+              title: context.tr("Tập trung sâu 25 phút"),
+              subtitle: context.tr(
+                "Tạm gác xao nhãng để hoàn thành mục tiêu học tập.",
+              ),
               color: AppTheme.accentBlue,
             ),
             const Spacer(),
@@ -215,7 +420,7 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
               children: [
                 Expanded(
                   child: FigmaPrimaryButton(
-                    label: 'Hoàn thành sớm',
+                    label: context.tr("Hoàn thành sớm"),
                     color: AppTheme.cardDark,
                     onPressed: _showSessionSummary,
                   ),
@@ -223,7 +428,9 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: FigmaPrimaryButton(
-                    label: _running ? 'Tạm dừng' : 'Bắt đầu phiên',
+                    label: _running
+                        ? context.tr("Tạm dừng")
+                        : context.tr("Bắt đầu phiên"),
                     color: AppTheme.accentBlue,
                     onPressed: _toggle,
                   ),

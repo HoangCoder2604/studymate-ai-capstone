@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:studymate_ai/core/router/app_router.dart';
 import 'package:studymate_ai/data/local/study_database.dart';
 import 'package:studymate_ai/data/providers/study_providers.dart';
 import 'package:studymate_ai/data/repositories/study_repository.dart';
@@ -289,6 +290,70 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     await db.close();
+  });
+
+  testWidgets('Chi tiết giải đáp mở câu trả lời mới nhất cùng ghi chú', (
+    tester,
+  ) async {
+    const firstQuestion = 'Giải thích trọng tâm bài này';
+    const secondQuestion = 'Cho ví dụ minh họa dễ hiểu';
+    const firstReply = 'Giải thích từ Gemini.';
+    const secondReply = 'Ví dụ tiếp theo từ Gemini.';
+    final client = MockClient((request) async {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['note_context'], contains(sampleNote.title));
+      return http.Response(
+        jsonEncode({
+          'reply': body['message'] == firstQuestion ? firstReply : secondReply,
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    addTearDown(client.close);
+    final service = AiStudyService(
+      baseUrl: Uri.parse('https://studymate-note-images.onrender.com'),
+      getToken: () async => 'test-token',
+      client: client,
+    );
+    final router = createAppRouter(initialLocation: '/ai-chat');
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localNotesProvider.overrideWith((ref) => Stream.value([sampleNote])),
+          aiStudyServiceProvider.overrideWithValue(service),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final detailButton = find.widgetWithText(TextButton, 'Chi tiết giải đáp');
+    expect(tester.widget<TextButton>(detailButton).onPressed, isNull);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(sampleNote.title).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(firstQuestion));
+    await tester.pumpAndSettle();
+    await tester.tap(detailButton);
+    await tester.pumpAndSettle();
+    expect(find.text(firstQuestion), findsOneWidget);
+    expect(find.text(firstReply), findsOneWidget);
+    expect(find.text(sampleNote.title.toUpperCase()), findsOneWidget);
+
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ActionChip, secondQuestion));
+    await tester.pumpAndSettle();
+    await tester.tap(detailButton);
+    await tester.pumpAndSettle();
+    expect(find.text(secondQuestion), findsOneWidget);
+    expect(find.text(secondReply), findsOneWidget);
+    expect(find.text(firstReply), findsNothing);
   });
 
   testWidgets('AiGeneratorScreen hiển thị badge Gemini Streaming và lưu quiz từ SSE', (

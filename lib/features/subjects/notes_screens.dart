@@ -1,3 +1,4 @@
+import '../../core/l10n/study_localizations.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -32,15 +33,16 @@ class NotesLibraryScreen extends ConsumerWidget {
 
     return FigmaScaffold(
       orbColor: AppTheme.accentTeal,
-      appBar: AppBar(title: const Text('Thư viện ghi chú')),
+      appBar: AppBar(title: Text(context.tr("Thư viện ghi chú"))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const FigmaHeroBanner(
-            badge: 'Kho lưu trữ Offline-First',
-            title: 'Ghi chú của bạn',
-            subtitle:
-                'Ghi chú được lưu trên thiết bị và có thể mở khi mất mạng.',
+          FigmaHeroBanner(
+            badge: context.tr("Kho lưu trữ Offline-First"),
+            title: context.tr("Ghi chú của bạn"),
+            subtitle: context.tr(
+              "Ghi chú được lưu trên thiết bị và có thể mở khi mất mạng.",
+            ),
             color: AppTheme.accentTeal,
             textColor: Colors.black,
           ),
@@ -63,7 +65,7 @@ class NotesLibraryScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           FigmaPrimaryButton(
-            label: 'Tạo ghi chú mới',
+            label: context.tr("Tạo ghi chú mới"),
             color: AppTheme.accentTeal,
             textColor: Colors.black,
             icon: Icons.note_add_rounded,
@@ -99,10 +101,10 @@ class NoteDetailScreen extends ConsumerWidget {
     return FigmaScaffold(
       orbColor: AppTheme.accentBlue,
       appBar: AppBar(
-        title: const Text('Chi tiết bài học'),
+        title: Text(context.tr("Chi tiết bài học")),
         actions: [
           IconButton(
-            tooltip: 'Chỉnh sửa ghi chú',
+            tooltip: context.tr("Chỉnh sửa ghi chú"),
             icon: const Icon(Icons.edit_outlined),
             onPressed: pending
                 ? null
@@ -123,8 +125,8 @@ class NoteDetailScreen extends ConsumerWidget {
                     } catch (_) {
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Không xóa được ghi chú.'),
+                        SnackBar(
+                          content: Text(context.tr("Không xóa được ghi chú.")),
                         ),
                       );
                     }
@@ -144,7 +146,7 @@ class NoteDetailScreen extends ConsumerWidget {
           if (originalId != null) ...[
             const SizedBox(height: 12),
             FigmaPrimaryButton(
-              label: 'So sánh hai bản',
+              label: context.tr("So sánh hai bản"),
               color: AppTheme.accentAmber,
               textColor: Colors.black,
               onPressed: () => context.push(
@@ -155,7 +157,7 @@ class NoteDetailScreen extends ConsumerWidget {
           for (final copy in copies) ...[
             const SizedBox(height: 12),
             FigmaSectionCard(
-              badge: 'Bản xung đột',
+              badge: context.tr("Bản xung đột"),
               badgeColor: AppTheme.accentAmber,
               title: copy.title,
               subtitle: copy.content.length > 120
@@ -169,29 +171,31 @@ class NoteDetailScreen extends ConsumerWidget {
           ],
           const SizedBox(height: 16),
           FigmaSectionCard(
-            badge: 'Nội dung chi tiết',
+            badge: context.tr("Nội dung chi tiết"),
             badgeColor: AppTheme.accentTeal,
-            title: 'Ghi chép bài giảng',
+            title: context.tr("Ghi chép bài giảng"),
             subtitle: currentNote.content,
           ),
           NoteImages(noteId: currentNote.id),
           const SizedBox(height: 12),
-          const FigmaSectionCard(
-            badge: 'Thời lượng đề xuất',
+          FigmaSectionCard(
+            badge: context.tr("Thời lượng đề xuất"),
             badgeColor: AppTheme.accentAmber,
-            title: '15 phút ôn tập + 5 câu Quiz AI',
-            subtitle: 'Sẵn sàng chuyển đổi thành bộ câu hỏi trắc nghiệm.',
+            title: context.tr("15 phút ôn tập + 5 câu Quiz AI"),
+            subtitle: context.tr(
+              "Sẵn sàng chuyển đổi thành bộ câu hỏi trắc nghiệm.",
+            ),
           ),
           const SizedBox(height: 24),
           FigmaPrimaryButton(
-            label: 'Tạo câu hỏi trắc nghiệm AI',
+            label: context.tr("Tạo câu hỏi trắc nghiệm AI"),
             icon: Icons.auto_awesome,
             onPressed: () =>
                 context.push('/ai-generator?noteId=${currentNote.id}'),
           ),
           const SizedBox(height: 10),
           FigmaPrimaryButton(
-            label: 'Tóm tắt bằng AI Study Summary',
+            label: context.tr("Tóm tắt bằng AI Study Summary"),
             color: AppTheme.cardDark,
             onPressed: () => context.push('/ai-summary'),
           ),
@@ -257,8 +261,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           SnackBar(
             content: Text(
               error is FormatException
-                  ? error.message
-                  : 'Không mở được ảnh đã chọn.',
+                  ? context.tr(error.message)
+                  : context.tr("Không mở được ảnh đã chọn."),
             ),
           ),
         );
@@ -335,7 +339,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Không lưu được ghi chú. Hãy thử lại.')),
+        SnackBar(
+          content: Text(context.tr("Không lưu được ghi chú. Hãy thử lại.")),
+        ),
       );
       return;
     }
@@ -360,15 +366,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       appBar: AppBar(
         title: Text(
           widget.existingNote != null
-              ? 'Chỉnh sửa ghi chú nâng cao'
-              : 'Tạo ghi chú mới',
+              ? context.tr("Chỉnh sửa ghi chú nâng cao")
+              : context.tr("Tạo ghi chú mới"),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text(
-            'Môn học',
+          Text(
+            context.tr("Môn học"),
             style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
           ),
           const SizedBox(height: 8),
@@ -385,40 +391,42 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   },
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Tiêu đề bài học',
+          Text(
+            context.tr("Tiêu đề bài học"),
             style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _titleCtrl,
-            decoration: const InputDecoration(
-              hintText: 'Ví dụ: Vòng lặp trong Python',
+            decoration: InputDecoration(
+              hintText: context.tr("Ví dụ: Vòng lặp trong Python"),
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Ý chính cốt lõi (Key Takeaway)',
+          Text(
+            context.tr("Ý chính cốt lõi (Key Takeaway)"),
             style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _takeawayCtrl,
-            decoration: const InputDecoration(
-              hintText: 'Tóm tắt 1 câu để AI tạo câu hỏi trọng tâm...',
+            decoration: InputDecoration(
+              hintText: context.tr(
+                "Tóm tắt 1 câu để AI tạo câu hỏi trọng tâm...",
+              ),
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Nội dung ghi chú chi tiết',
+          Text(
+            context.tr("Nội dung ghi chú chi tiết"),
             style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _contentCtrl,
             maxLines: 7,
-            decoration: const InputDecoration(
-              hintText: 'Nhập nội dung kiến thức bài học...',
+            decoration: InputDecoration(
+              hintText: context.tr("Nhập nội dung kiến thức bài học..."),
             ),
           ),
           if (widget.existingNote case final note?) NoteImages(noteId: note.id),
@@ -445,15 +453,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     ? null
                     : _pickImage,
                 icon: const Icon(Icons.add_photo_alternate_outlined),
-                label: const Text('Đính kèm ảnh'),
+                label: Text(context.tr("Đính kèm ảnh")),
               ),
             ),
           ],
           const SizedBox(height: 24),
           FigmaPrimaryButton(
             label: _saving
-                ? 'Đang lưu ghi chú…'
-                : 'Lưu ghi chú (Offline-First)',
+                ? context.tr("Đang lưu ghi chú…")
+                : context.tr("Lưu ghi chú (Offline-First)"),
             color: AppTheme.accentTeal,
             textColor: Colors.black,
             icon: Icons.save_rounded,

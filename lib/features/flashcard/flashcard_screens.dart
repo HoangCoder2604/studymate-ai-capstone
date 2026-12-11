@@ -1,3 +1,4 @@
+import '../../core/l10n/study_localizations.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,21 +16,24 @@ class FlashcardDeckScreen extends ConsumerWidget {
     final cards = ref.watch(flashcardsProvider);
 
     return FigmaScaffold(
-      appBar: AppBar(title: const Text('Chi tiết bộ thẻ ghi nhớ')),
+      appBar: AppBar(title: Text(context.tr("Chi tiết bộ thẻ ghi nhớ"))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           FigmaHeroBanner(
             badge: 'Spaced Repetition',
-            title: '${cards.length} thẻ • Chủ đề tổng hợp',
-            subtitle: 'Ôn tập chủ động và đánh giá mức độ ghi nhớ từng thẻ.',
+            title: context.tr("{0} thẻ • Chủ đề tổng hợp", [cards.length]),
+            subtitle: context.tr(
+              "Ôn tập chủ động và đánh giá mức độ ghi nhớ từng thẻ.",
+            ),
           ),
           const SizedBox(height: 16),
           ...cards.map(
             (c) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: FigmaSectionCard(
-                badge: '${c.deckName} • ${c.memoryRating}',
+                badge:
+                    '${context.tr(c.deckName)} • ${context.tr(c.memoryRating)}',
                 badgeColor: AppTheme.accentTeal,
                 title: c.front,
                 subtitle: c.back,
@@ -39,7 +43,7 @@ class FlashcardDeckScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           FigmaPrimaryButton(
-            label: 'Bắt đầu học thẻ',
+            label: context.tr("Bắt đầu học thẻ"),
             color: AppTheme.accentTeal,
             textColor: Colors.black,
             onPressed: cards.isEmpty
@@ -48,7 +52,7 @@ class FlashcardDeckScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           FigmaPrimaryButton(
-            label: 'Tạo thẻ ghi nhớ mới',
+            label: context.tr("Tạo thẻ ghi nhớ mới"),
             color: AppTheme.cardDark,
             icon: Icons.add,
             onPressed: () => context.push('/flashcard-create'),
@@ -84,7 +88,7 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Không lưu được mức độ ghi nhớ.')),
+        SnackBar(content: Text(context.tr("Không lưu được mức độ ghi nhớ."))),
       );
       return;
     }
@@ -97,7 +101,9 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
       });
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã hoàn thành lượt ôn tập bộ thẻ!')),
+        SnackBar(
+          content: Text(context.tr("Đã hoàn thành lượt ôn tập bộ thẻ!")),
+        ),
       );
       if (ModalRoute.of(context)?.isCurrent != true) return;
       if (context.canPop()) {
@@ -116,15 +122,19 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
         : allCards.where((card) => card.id == widget.cardId).toList();
     if (_idx >= cards.length) {
       return FigmaScaffold(
-        appBar: AppBar(title: const Text('Ôn thẻ ghi nhớ')),
-        body: const Center(child: Text('Không có thẻ ghi nhớ để ôn.')),
+        appBar: AppBar(title: Text(context.tr("Ôn thẻ ghi nhớ"))),
+        body: Center(child: Text(context.tr("Không có thẻ ghi nhớ để ôn."))),
       );
     }
     final card = cards[_idx];
 
     return FigmaScaffold(
       orbColor: AppTheme.accentTeal,
-      appBar: AppBar(title: Text('Thẻ đang học (${_idx + 1}/${cards.length})')),
+      appBar: AppBar(
+        title: Text(
+          context.tr("Thẻ đang học ({0}/{1})", [_idx + 1, cards.length]),
+        ),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -161,8 +171,8 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                           children: [
                             Text(
                               showBack
-                                  ? 'ĐÁP ÁN & VÍ DỤ'
-                                  : 'CÂU HỎI / THUẬT NGỮ',
+                                  ? context.tr("ĐÁP ÁN & VÍ DỤ")
+                                  : context.tr("CÂU HỎI / THUẬT NGỮ"),
                               style: const TextStyle(
                                 color: Color(0xFF64748B),
                                 fontSize: 11,
@@ -203,7 +213,7 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
             const Spacer(),
             if (!_flipped)
               FigmaPrimaryButton(
-                label: 'Lật thẻ & xem đáp án',
+                label: context.tr("Lật thẻ & xem đáp án"),
                 color: AppTheme.accentTeal,
                 textColor: Colors.black,
                 onPressed: () => setState(() => _flipped = true),
@@ -211,8 +221,8 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
             else ...[
               Text(
                 _saving
-                    ? 'Đang lưu mức độ ghi nhớ…'
-                    : 'Đánh giá mức độ ghi nhớ của bạn:',
+                    ? context.tr("Đang lưu mức độ ghi nhớ…")
+                    : context.tr("Đánh giá mức độ ghi nhớ của bạn:"),
                 style: const TextStyle(
                   color: AppTheme.textSecondary,
                   fontSize: 13,
@@ -223,7 +233,7 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
               Row(
                 children: [
                   _RatingBtn(
-                    label: 'Quên',
+                    label: context.tr("Quên"),
                     color: AppTheme.accentRose,
                     onTap: _saving
                         ? null
@@ -231,7 +241,7 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                   ),
                   const SizedBox(width: 8),
                   _RatingBtn(
-                    label: 'Khó',
+                    label: context.tr("Khó"),
                     color: AppTheme.accentAmber,
                     onTap: _saving
                         ? null
@@ -239,7 +249,7 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                   ),
                   const SizedBox(width: 8),
                   _RatingBtn(
-                    label: 'Tốt',
+                    label: context.tr("Tốt"),
                     color: AppTheme.accentBlue,
                     onTap: _saving
                         ? null
@@ -247,7 +257,7 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                   ),
                   const SizedBox(width: 8),
                   _RatingBtn(
-                    label: 'Dễ',
+                    label: context.tr("Dễ"),
                     color: AppTheme.accentTeal,
                     onTap: _saving
                         ? null
@@ -338,7 +348,7 @@ class _FlashcardCreateScreenState extends ConsumerState<FlashcardCreateScreen> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Không lưu được thẻ. Hãy thử lại.')),
+        SnackBar(content: Text(context.tr("Không lưu được thẻ. Hãy thử lại."))),
       );
       return;
     }
@@ -355,38 +365,44 @@ class _FlashcardCreateScreenState extends ConsumerState<FlashcardCreateScreen> {
   Widget build(BuildContext context) {
     return FigmaScaffold(
       orbColor: AppTheme.accentTeal,
-      appBar: AppBar(title: const Text('Tạo thẻ ghi nhớ mới')),
+      appBar: AppBar(title: Text(context.tr("Tạo thẻ ghi nhớ mới"))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const FigmaHeroBanner(
-            badge: 'Bộ thẻ cá nhân',
-            title: 'Thêm câu hỏi, đáp án và ví dụ',
-            subtitle: 'Tự tạo flashcard giúp ghi nhớ sâu hơn trong lúc ôn bài.',
+          FigmaHeroBanner(
+            badge: context.tr("Bộ thẻ cá nhân"),
+            title: context.tr("Thêm câu hỏi, đáp án và ví dụ"),
+            subtitle: context.tr(
+              "Tự tạo flashcard giúp ghi nhớ sâu hơn trong lúc ôn bài.",
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _frontCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Mặt trước (Câu hỏi / Thuật ngữ)',
+            decoration: InputDecoration(
+              labelText: context.tr("Mặt trước (Câu hỏi / Thuật ngữ)"),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _backCtrl,
             maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Mặt sau (Định nghĩa / Đáp án)',
+            decoration: InputDecoration(
+              labelText: context.tr("Mặt sau (Định nghĩa / Đáp án)"),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _exampleCtrl,
-            decoration: const InputDecoration(labelText: 'Ví dụ minh họa'),
+            decoration: InputDecoration(
+              labelText: context.tr("Ví dụ minh họa"),
+            ),
           ),
           const SizedBox(height: 24),
           FigmaPrimaryButton(
-            label: _saving ? 'Đang lưu thẻ…' : 'Lưu thẻ ghi nhớ',
+            label: _saving
+                ? context.tr("Đang lưu thẻ…")
+                : context.tr("Lưu thẻ ghi nhớ"),
             color: AppTheme.accentTeal,
             textColor: Colors.black,
             onPressed: _saving ? null : _save,
@@ -415,22 +431,26 @@ class _AcademicVocabScreenState extends State<AcademicVocabScreen> {
     final current = vocabList[_practiceIndex];
 
     return FigmaScaffold(
-      appBar: AppBar(title: const Text('Từ vựng học thuật & Luyện tập')),
+      appBar: AppBar(title: Text(context.tr("Từ vựng học thuật & Luyện tập"))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const FigmaHeroBanner(
+          FigmaHeroBanner(
             badge: 'Academic English',
-            title: 'Bộ từ vựng tiếng Anh chuyên ngành',
-            subtitle:
-                'Chọn nghĩa tiếng Việt phù hợp nhất cho từ vựng dưới đây.',
+            title: context.tr("Bộ từ vựng tiếng Anh chuyên ngành"),
+            subtitle: context.tr(
+              "Chọn nghĩa tiếng Việt phù hợp nhất cho từ vựng dưới đây.",
+            ),
           ),
           const SizedBox(height: 16),
           FigmaSectionCard(
-            badge: 'Luyện từ vựng (${_practiceIndex + 1}/${vocabList.length})',
+            badge: context.tr("Luyện từ vựng ({0}/{1})", [
+              _practiceIndex + 1,
+              vocabList.length,
+            ]),
             badgeColor: AppTheme.accentTeal,
             title: '${current.word}  ${current.phonetic}',
-            subtitle: 'Ví dụ: "${current.example}"',
+            subtitle: context.tr("Ví dụ: \"{0}\"", [current.example]),
           ),
           const SizedBox(height: 14),
           ...List.generate(current.options.length, (i) {
@@ -450,8 +470,8 @@ class _AcademicVocabScreenState extends State<AcademicVocabScreen> {
                     : border,
                 title: current.options[i],
                 subtitle: _selectedOption != null && isRight
-                    ? 'Đáp án chính xác!'
-                    : 'Chạm để chọn đáp án',
+                    ? context.tr("Đáp án chính xác!")
+                    : context.tr("Chạm để chọn đáp án"),
                 borderColor: border,
                 onTap: () => setState(() => _selectedOption = i),
               ),
@@ -459,7 +479,7 @@ class _AcademicVocabScreenState extends State<AcademicVocabScreen> {
           }),
           const SizedBox(height: 14),
           FigmaPrimaryButton(
-            label: 'Từ tiếp theo',
+            label: context.tr("Từ tiếp theo"),
             onPressed: () {
               setState(() {
                 _selectedOption = null;

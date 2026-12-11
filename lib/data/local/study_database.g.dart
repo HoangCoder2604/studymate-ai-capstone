@@ -4143,6 +4143,737 @@ class LocalNoteImagesCompanion extends UpdateCompanion<LocalNoteImage> {
   }
 }
 
+class $LocalStudyTasksTable extends LocalStudyTasks
+    with TableInfo<$LocalStudyTasksTable, LocalStudyTask> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalStudyTasksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, title, createdAt, completedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_study_tasks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalStudyTask> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalStudyTask map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalStudyTask(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      ),
+    );
+  }
+
+  @override
+  $LocalStudyTasksTable createAlias(String alias) {
+    return $LocalStudyTasksTable(attachedDatabase, alias);
+  }
+}
+
+class LocalStudyTask extends DataClass implements Insertable<LocalStudyTask> {
+  final String id;
+  final String title;
+  final DateTime createdAt;
+  final DateTime? completedAt;
+  const LocalStudyTask({
+    required this.id,
+    required this.title,
+    required this.createdAt,
+    this.completedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<DateTime>(completedAt);
+    }
+    return map;
+  }
+
+  LocalStudyTasksCompanion toCompanion(bool nullToAbsent) {
+    return LocalStudyTasksCompanion(
+      id: Value(id),
+      title: Value(title),
+      createdAt: Value(createdAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+    );
+  }
+
+  factory LocalStudyTask.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalStudyTask(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'completedAt': serializer.toJson<DateTime?>(completedAt),
+    };
+  }
+
+  LocalStudyTask copyWith({
+    String? id,
+    String? title,
+    DateTime? createdAt,
+    Value<DateTime?> completedAt = const Value.absent(),
+  }) => LocalStudyTask(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    createdAt: createdAt ?? this.createdAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+  );
+  LocalStudyTask copyWithCompanion(LocalStudyTasksCompanion data) {
+    return LocalStudyTask(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalStudyTask(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('completedAt: $completedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, title, createdAt, completedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalStudyTask &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.createdAt == this.createdAt &&
+          other.completedAt == this.completedAt);
+}
+
+class LocalStudyTasksCompanion extends UpdateCompanion<LocalStudyTask> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> completedAt;
+  final Value<int> rowid;
+  const LocalStudyTasksCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalStudyTasksCompanion.insert({
+    required String id,
+    required String title,
+    required DateTime createdAt,
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       createdAt = Value(createdAt);
+  static Insertable<LocalStudyTask> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? completedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (createdAt != null) 'created_at': createdAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalStudyTasksCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? completedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalStudyTasksCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      createdAt: createdAt ?? this.createdAt,
+      completedAt: completedAt ?? this.completedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalStudyTasksCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalStudySessionsTable extends LocalStudySessions
+    with TableInfo<$LocalStudySessionsTable, LocalStudySession> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalStudySessionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _weekdayMaskMeta = const VerificationMeta(
+    'weekdayMask',
+  );
+  @override
+  late final GeneratedColumn<int> weekdayMask = GeneratedColumn<int>(
+    'weekday_mask',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startMinuteMeta = const VerificationMeta(
+    'startMinute',
+  );
+  @override
+  late final GeneratedColumn<int> startMinute = GeneratedColumn<int>(
+    'start_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endMinuteMeta = const VerificationMeta(
+    'endMinute',
+  );
+  @override
+  late final GeneratedColumn<int> endMinute = GeneratedColumn<int>(
+    'end_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _detailsMeta = const VerificationMeta(
+    'details',
+  );
+  @override
+  late final GeneratedColumn<String> details = GeneratedColumn<String>(
+    'details',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    weekdayMask,
+    startMinute,
+    endMinute,
+    details,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_study_sessions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalStudySession> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('weekday_mask')) {
+      context.handle(
+        _weekdayMaskMeta,
+        weekdayMask.isAcceptableOrUnknown(
+          data['weekday_mask']!,
+          _weekdayMaskMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_weekdayMaskMeta);
+    }
+    if (data.containsKey('start_minute')) {
+      context.handle(
+        _startMinuteMeta,
+        startMinute.isAcceptableOrUnknown(
+          data['start_minute']!,
+          _startMinuteMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_startMinuteMeta);
+    }
+    if (data.containsKey('end_minute')) {
+      context.handle(
+        _endMinuteMeta,
+        endMinute.isAcceptableOrUnknown(data['end_minute']!, _endMinuteMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_endMinuteMeta);
+    }
+    if (data.containsKey('details')) {
+      context.handle(
+        _detailsMeta,
+        details.isAcceptableOrUnknown(data['details']!, _detailsMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalStudySession map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalStudySession(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      weekdayMask: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekday_mask'],
+      )!,
+      startMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_minute'],
+      )!,
+      endMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}end_minute'],
+      )!,
+      details: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}details'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalStudySessionsTable createAlias(String alias) {
+    return $LocalStudySessionsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalStudySession extends DataClass
+    implements Insertable<LocalStudySession> {
+  final String id;
+  final String title;
+  final int weekdayMask;
+  final int startMinute;
+  final int endMinute;
+  final String details;
+  const LocalStudySession({
+    required this.id,
+    required this.title,
+    required this.weekdayMask,
+    required this.startMinute,
+    required this.endMinute,
+    required this.details,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    map['weekday_mask'] = Variable<int>(weekdayMask);
+    map['start_minute'] = Variable<int>(startMinute);
+    map['end_minute'] = Variable<int>(endMinute);
+    map['details'] = Variable<String>(details);
+    return map;
+  }
+
+  LocalStudySessionsCompanion toCompanion(bool nullToAbsent) {
+    return LocalStudySessionsCompanion(
+      id: Value(id),
+      title: Value(title),
+      weekdayMask: Value(weekdayMask),
+      startMinute: Value(startMinute),
+      endMinute: Value(endMinute),
+      details: Value(details),
+    );
+  }
+
+  factory LocalStudySession.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalStudySession(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      weekdayMask: serializer.fromJson<int>(json['weekdayMask']),
+      startMinute: serializer.fromJson<int>(json['startMinute']),
+      endMinute: serializer.fromJson<int>(json['endMinute']),
+      details: serializer.fromJson<String>(json['details']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'weekdayMask': serializer.toJson<int>(weekdayMask),
+      'startMinute': serializer.toJson<int>(startMinute),
+      'endMinute': serializer.toJson<int>(endMinute),
+      'details': serializer.toJson<String>(details),
+    };
+  }
+
+  LocalStudySession copyWith({
+    String? id,
+    String? title,
+    int? weekdayMask,
+    int? startMinute,
+    int? endMinute,
+    String? details,
+  }) => LocalStudySession(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    weekdayMask: weekdayMask ?? this.weekdayMask,
+    startMinute: startMinute ?? this.startMinute,
+    endMinute: endMinute ?? this.endMinute,
+    details: details ?? this.details,
+  );
+  LocalStudySession copyWithCompanion(LocalStudySessionsCompanion data) {
+    return LocalStudySession(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      weekdayMask: data.weekdayMask.present
+          ? data.weekdayMask.value
+          : this.weekdayMask,
+      startMinute: data.startMinute.present
+          ? data.startMinute.value
+          : this.startMinute,
+      endMinute: data.endMinute.present ? data.endMinute.value : this.endMinute,
+      details: data.details.present ? data.details.value : this.details,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalStudySession(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('weekdayMask: $weekdayMask, ')
+          ..write('startMinute: $startMinute, ')
+          ..write('endMinute: $endMinute, ')
+          ..write('details: $details')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, title, weekdayMask, startMinute, endMinute, details);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalStudySession &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.weekdayMask == this.weekdayMask &&
+          other.startMinute == this.startMinute &&
+          other.endMinute == this.endMinute &&
+          other.details == this.details);
+}
+
+class LocalStudySessionsCompanion extends UpdateCompanion<LocalStudySession> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<int> weekdayMask;
+  final Value<int> startMinute;
+  final Value<int> endMinute;
+  final Value<String> details;
+  final Value<int> rowid;
+  const LocalStudySessionsCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.weekdayMask = const Value.absent(),
+    this.startMinute = const Value.absent(),
+    this.endMinute = const Value.absent(),
+    this.details = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalStudySessionsCompanion.insert({
+    required String id,
+    required String title,
+    required int weekdayMask,
+    required int startMinute,
+    required int endMinute,
+    this.details = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       weekdayMask = Value(weekdayMask),
+       startMinute = Value(startMinute),
+       endMinute = Value(endMinute);
+  static Insertable<LocalStudySession> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<int>? weekdayMask,
+    Expression<int>? startMinute,
+    Expression<int>? endMinute,
+    Expression<String>? details,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (weekdayMask != null) 'weekday_mask': weekdayMask,
+      if (startMinute != null) 'start_minute': startMinute,
+      if (endMinute != null) 'end_minute': endMinute,
+      if (details != null) 'details': details,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalStudySessionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<int>? weekdayMask,
+    Value<int>? startMinute,
+    Value<int>? endMinute,
+    Value<String>? details,
+    Value<int>? rowid,
+  }) {
+    return LocalStudySessionsCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      weekdayMask: weekdayMask ?? this.weekdayMask,
+      startMinute: startMinute ?? this.startMinute,
+      endMinute: endMinute ?? this.endMinute,
+      details: details ?? this.details,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (weekdayMask.present) {
+      map['weekday_mask'] = Variable<int>(weekdayMask.value);
+    }
+    if (startMinute.present) {
+      map['start_minute'] = Variable<int>(startMinute.value);
+    }
+    if (endMinute.present) {
+      map['end_minute'] = Variable<int>(endMinute.value);
+    }
+    if (details.present) {
+      map['details'] = Variable<String>(details.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalStudySessionsCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('weekdayMask: $weekdayMask, ')
+          ..write('startMinute: $startMinute, ')
+          ..write('endMinute: $endMinute, ')
+          ..write('details: $details, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$StudyDatabase extends GeneratedDatabase {
   _$StudyDatabase(QueryExecutor e) : super(e);
   $StudyDatabaseManager get managers => $StudyDatabaseManager(this);
@@ -4164,6 +4895,11 @@ abstract class _$StudyDatabase extends GeneratedDatabase {
   late final $LocalNoteImagesTable localNoteImages = $LocalNoteImagesTable(
     this,
   );
+  late final $LocalStudyTasksTable localStudyTasks = $LocalStudyTasksTable(
+    this,
+  );
+  late final $LocalStudySessionsTable localStudySessions =
+      $LocalStudySessionsTable(this);
   late final Index localNotesSubjectId = Index(
     'local_notes_subject_id',
     'CREATE INDEX local_notes_subject_id ON local_notes (subject_id)',
@@ -4191,6 +4927,8 @@ abstract class _$StudyDatabase extends GeneratedDatabase {
     syncImportGuard,
     localNoteResolutions,
     localNoteImages,
+    localStudyTasks,
+    localStudySessions,
     localNotesSubjectId,
     localAttemptsQuizId,
     localNoteImagesNoteId,
@@ -6951,6 +7689,451 @@ typedef $$LocalNoteImagesTableProcessedTableManager =
       LocalNoteImage,
       PrefetchHooks Function()
     >;
+typedef $$LocalStudyTasksTableCreateCompanionBuilder =
+    LocalStudyTasksCompanion Function({
+      required String id,
+      required String title,
+      required DateTime createdAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalStudyTasksTableUpdateCompanionBuilder =
+    LocalStudyTasksCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<DateTime> createdAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalStudyTasksTableFilterComposer
+    extends Composer<_$StudyDatabase, $LocalStudyTasksTable> {
+  $$LocalStudyTasksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalStudyTasksTableOrderingComposer
+    extends Composer<_$StudyDatabase, $LocalStudyTasksTable> {
+  $$LocalStudyTasksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalStudyTasksTableAnnotationComposer
+    extends Composer<_$StudyDatabase, $LocalStudyTasksTable> {
+  $$LocalStudyTasksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$LocalStudyTasksTableTableManager
+    extends
+        RootTableManager<
+          _$StudyDatabase,
+          $LocalStudyTasksTable,
+          LocalStudyTask,
+          $$LocalStudyTasksTableFilterComposer,
+          $$LocalStudyTasksTableOrderingComposer,
+          $$LocalStudyTasksTableAnnotationComposer,
+          $$LocalStudyTasksTableCreateCompanionBuilder,
+          $$LocalStudyTasksTableUpdateCompanionBuilder,
+          (
+            LocalStudyTask,
+            BaseReferences<
+              _$StudyDatabase,
+              $LocalStudyTasksTable,
+              LocalStudyTask
+            >,
+          ),
+          LocalStudyTask,
+          PrefetchHooks Function()
+        > {
+  $$LocalStudyTasksTableTableManager(
+    _$StudyDatabase db,
+    $LocalStudyTasksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalStudyTasksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalStudyTasksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalStudyTasksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalStudyTasksCompanion(
+                id: id,
+                title: title,
+                createdAt: createdAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                required DateTime createdAt,
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalStudyTasksCompanion.insert(
+                id: id,
+                title: title,
+                createdAt: createdAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalStudyTasksTable, LocalStudyTask>(table),
+                  BaseReferences<
+                    _$StudyDatabase,
+                    $LocalStudyTasksTable,
+                    LocalStudyTask
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalStudyTasksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$StudyDatabase,
+      $LocalStudyTasksTable,
+      LocalStudyTask,
+      $$LocalStudyTasksTableFilterComposer,
+      $$LocalStudyTasksTableOrderingComposer,
+      $$LocalStudyTasksTableAnnotationComposer,
+      $$LocalStudyTasksTableCreateCompanionBuilder,
+      $$LocalStudyTasksTableUpdateCompanionBuilder,
+      (
+        LocalStudyTask,
+        BaseReferences<_$StudyDatabase, $LocalStudyTasksTable, LocalStudyTask>,
+      ),
+      LocalStudyTask,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalStudySessionsTableCreateCompanionBuilder =
+    LocalStudySessionsCompanion Function({
+      required String id,
+      required String title,
+      required int weekdayMask,
+      required int startMinute,
+      required int endMinute,
+      Value<String> details,
+      Value<int> rowid,
+    });
+typedef $$LocalStudySessionsTableUpdateCompanionBuilder =
+    LocalStudySessionsCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<int> weekdayMask,
+      Value<int> startMinute,
+      Value<int> endMinute,
+      Value<String> details,
+      Value<int> rowid,
+    });
+
+class $$LocalStudySessionsTableFilterComposer
+    extends Composer<_$StudyDatabase, $LocalStudySessionsTable> {
+  $$LocalStudySessionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get weekdayMask => $composableBuilder(
+    column: $table.weekdayMask,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get endMinute => $composableBuilder(
+    column: $table.endMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get details => $composableBuilder(
+    column: $table.details,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalStudySessionsTableOrderingComposer
+    extends Composer<_$StudyDatabase, $LocalStudySessionsTable> {
+  $$LocalStudySessionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get weekdayMask => $composableBuilder(
+    column: $table.weekdayMask,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get endMinute => $composableBuilder(
+    column: $table.endMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get details => $composableBuilder(
+    column: $table.details,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalStudySessionsTableAnnotationComposer
+    extends Composer<_$StudyDatabase, $LocalStudySessionsTable> {
+  $$LocalStudySessionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get weekdayMask => $composableBuilder(
+    column: $table.weekdayMask,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get endMinute =>
+      $composableBuilder(column: $table.endMinute, builder: (column) => column);
+
+  GeneratedColumn<String> get details =>
+      $composableBuilder(column: $table.details, builder: (column) => column);
+}
+
+class $$LocalStudySessionsTableTableManager
+    extends
+        RootTableManager<
+          _$StudyDatabase,
+          $LocalStudySessionsTable,
+          LocalStudySession,
+          $$LocalStudySessionsTableFilterComposer,
+          $$LocalStudySessionsTableOrderingComposer,
+          $$LocalStudySessionsTableAnnotationComposer,
+          $$LocalStudySessionsTableCreateCompanionBuilder,
+          $$LocalStudySessionsTableUpdateCompanionBuilder,
+          (
+            LocalStudySession,
+            BaseReferences<
+              _$StudyDatabase,
+              $LocalStudySessionsTable,
+              LocalStudySession
+            >,
+          ),
+          LocalStudySession,
+          PrefetchHooks Function()
+        > {
+  $$LocalStudySessionsTableTableManager(
+    _$StudyDatabase db,
+    $LocalStudySessionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalStudySessionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalStudySessionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalStudySessionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<int> weekdayMask = const Value.absent(),
+                Value<int> startMinute = const Value.absent(),
+                Value<int> endMinute = const Value.absent(),
+                Value<String> details = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalStudySessionsCompanion(
+                id: id,
+                title: title,
+                weekdayMask: weekdayMask,
+                startMinute: startMinute,
+                endMinute: endMinute,
+                details: details,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                required int weekdayMask,
+                required int startMinute,
+                required int endMinute,
+                Value<String> details = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalStudySessionsCompanion.insert(
+                id: id,
+                title: title,
+                weekdayMask: weekdayMask,
+                startMinute: startMinute,
+                endMinute: endMinute,
+                details: details,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalStudySessionsTable, LocalStudySession>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$StudyDatabase,
+                    $LocalStudySessionsTable,
+                    LocalStudySession
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalStudySessionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$StudyDatabase,
+      $LocalStudySessionsTable,
+      LocalStudySession,
+      $$LocalStudySessionsTableFilterComposer,
+      $$LocalStudySessionsTableOrderingComposer,
+      $$LocalStudySessionsTableAnnotationComposer,
+      $$LocalStudySessionsTableCreateCompanionBuilder,
+      $$LocalStudySessionsTableUpdateCompanionBuilder,
+      (
+        LocalStudySession,
+        BaseReferences<
+          _$StudyDatabase,
+          $LocalStudySessionsTable,
+          LocalStudySession
+        >,
+      ),
+      LocalStudySession,
+      PrefetchHooks Function()
+    >;
 
 class $StudyDatabaseManager {
   final _$StudyDatabase _db;
@@ -6975,4 +8158,8 @@ class $StudyDatabaseManager {
       $$LocalNoteResolutionsTableTableManager(_db, _db.localNoteResolutions);
   $$LocalNoteImagesTableTableManager get localNoteImages =>
       $$LocalNoteImagesTableTableManager(_db, _db.localNoteImages);
+  $$LocalStudyTasksTableTableManager get localStudyTasks =>
+      $$LocalStudyTasksTableTableManager(_db, _db.localStudyTasks);
+  $$LocalStudySessionsTableTableManager get localStudySessions =>
+      $$LocalStudySessionsTableTableManager(_db, _db.localStudySessions);
 }
