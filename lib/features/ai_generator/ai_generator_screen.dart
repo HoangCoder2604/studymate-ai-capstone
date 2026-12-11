@@ -1,3 +1,4 @@
+import '../../core/l10n/study_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -44,9 +45,10 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
 
     try {
       List<QuestionModel>? generatedQuestions;
-      await for (final event in ref
-          .read(aiStudyServiceProvider)
-          .streamGenerateQuiz(note, _count, _difficulty)) {
+      await for (final event
+          in ref
+              .read(aiStudyServiceProvider)
+              .streamGenerateQuiz(note, _count, _difficulty)) {
         if (!mounted) return;
         switch (event) {
           case AiQuizLogEvent(:final message):
@@ -57,8 +59,8 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
       }
       if (!mounted) return;
       if (generatedQuestions == null || generatedQuestions.isEmpty) {
-        throw const AiServiceException(
-          'Không nhận được câu hỏi nào từ máy chủ AI.',
+        throw AiServiceException(
+          context.tr("Không nhận được câu hỏi nào từ máy chủ AI."),
         );
       }
       final id = await ref
@@ -74,8 +76,8 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
     } catch (error) {
       if (mounted) {
         final message = error is AiServiceException
-            ? error.message
-            : 'Không tạo và lưu được bộ câu hỏi.';
+            ? context.tr(error.message)
+            : context.tr("Không tạo và lưu được bộ câu hỏi.");
         setState(() => _errorMessage = message);
         ScaffoldMessenger.of(
           context,
@@ -92,19 +94,20 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
     final selectedNote = _selectedNote(notes);
 
     return FigmaScaffold(
-      appBar: AppBar(title: const Text('AI tạo câu hỏi trắc nghiệm')),
+      appBar: AppBar(title: Text(context.tr("AI tạo câu hỏi trắc nghiệm"))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const FigmaHeroBanner(
+          FigmaHeroBanner(
             badge: 'FastAPI + Gemini Streaming',
-            title: 'Thiết lập bài kiểm tra AI',
-            subtitle:
-                'Chọn ghi chú nguồn, số lượng 5–10 câu và mức độ thử thách.',
+            title: context.tr("Thiết lập bài kiểm tra AI"),
+            subtitle: context.tr(
+              "Chọn ghi chú nguồn, số lượng 5–10 câu và mức độ thử thách.",
+            ),
           ),
           const SizedBox(height: 20),
-          const Text(
-            '1. Chọn ghi chú nguồn',
+          Text(
+            context.tr("1. Chọn ghi chú nguồn"),
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
           ),
           const SizedBox(height: 8),
@@ -122,12 +125,12 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                '2. Số lượng câu hỏi (5–10 câu)',
+              Text(
+                context.tr("2. Số lượng câu hỏi (5–10 câu)"),
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
               Text(
-                '$_count câu',
+                context.tr("{0} câu", [_count]),
                 style: const TextStyle(
                   color: AppTheme.primaryPurple,
                   fontWeight: FontWeight.w800,
@@ -146,8 +149,8 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
                 : (v) => setState(() => _count = v.round()),
           ),
           const SizedBox(height: 12),
-          const Text(
-            '3. Độ khó câu hỏi',
+          Text(
+            context.tr("3. Độ khó câu hỏi"),
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
           ),
           const SizedBox(height: 10),
@@ -158,7 +161,7 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: ChoiceChip(
-                    label: Center(child: Text(level.label)),
+                    label: Center(child: Text(context.tr(level.label))),
                     selected: selected,
                     selectedColor: AppTheme.primaryPurple,
                     backgroundColor: AppTheme.cardDark,
@@ -173,17 +176,17 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
           const SizedBox(height: 24),
           FigmaPrimaryButton(
             label: _isStreaming
-                ? 'AI đang tạo câu hỏi...'
-                : 'Tạo câu hỏi bằng AI',
+                ? context.tr("AI đang tạo câu hỏi...")
+                : context.tr("Tạo câu hỏi bằng AI"),
             icon: Icons.auto_awesome,
             onPressed: _isStreaming || selectedNote == null ? null : _generate,
           ),
           if (_errorMessage != null) ...[
             const SizedBox(height: 14),
             FigmaSectionCard(
-              badge: 'Lỗi kết nối AI',
+              badge: context.tr("Lỗi kết nối AI"),
               badgeColor: AppTheme.accentRose,
-              title: 'Không thể tạo bộ câu hỏi',
+              title: context.tr("Không thể tạo bộ câu hỏi"),
               subtitle: _errorMessage!,
               borderColor: AppTheme.accentRose.withValues(alpha: 0.6),
             ),
@@ -202,8 +205,8 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'STREAMING SSE ĐANG XỬ LÝ...',
+                  Text(
+                    context.tr("STREAMING SSE ĐANG XỬ LÝ..."),
                     style: TextStyle(
                       color: AppTheme.primaryPurple,
                       fontSize: 11,

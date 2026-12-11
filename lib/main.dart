@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'core/l10n/study_localizations.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'data/auth/firebase_auth_providers.dart';
@@ -64,9 +65,16 @@ Future<void> main() async {
     );
   } on FirebaseException {
     runApp(
-      const MaterialApp(
+      MaterialApp(
+        locale: studyLocale(savedStudyLanguage(preferences)),
+        supportedLocales: studySupportedLocales,
+        localizationsDelegates: studyLocalizationDelegates,
         home: Scaffold(
-          body: Center(child: Text('Không khởi tạo được Firebase.')),
+          body: Builder(
+            builder: (context) => Center(
+              child: Text(context.tr('Không khởi tạo được Firebase.')),
+            ),
+          ),
         ),
       ),
     );
@@ -101,9 +109,18 @@ class _FirebaseSessionsState extends State<_FirebaseSessions> {
       stream: _sessions,
       builder: (_, snapshot) {
         if (snapshot.hasError) {
-          return const MaterialApp(
+          return MaterialApp(
+            locale: studyLocale(savedStudyLanguage(widget.preferences)),
+            supportedLocales: studySupportedLocales,
+            localizationsDelegates: studyLocalizationDelegates,
             home: Scaffold(
-              body: Center(child: Text('Không kiểm tra được phiên đăng nhập.')),
+              body: Builder(
+                builder: (context) => Center(
+                  child: Text(
+                    context.tr('Không kiểm tra được phiên đăng nhập.'),
+                  ),
+                ),
+              ),
             ),
           );
         }
@@ -231,6 +248,9 @@ class _AccountViewState extends State<_AccountView> {
       child: _signedOut
           ? MaterialApp.router(
               title: 'StudyMate AI',
+              locale: studyLocale(savedStudyLanguage(widget.preferences)),
+              supportedLocales: studySupportedLocales,
+              localizationsDelegates: studyLocalizationDelegates,
               debugShowCheckedModeBanner: false,
               theme: AppTheme.darkTheme,
               routerConfig: _router,
@@ -247,6 +267,9 @@ class StudyMateApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final locale = studyLocale(
+      ref.watch(userProfileProvider.select((profile) => profile.language)),
+    );
     ref.watch(firestoreSyncProvider);
     ref.watch(noteImageSyncProvider);
     final (subjectsReady, subjectsFailed) = ref.watch(
@@ -273,22 +296,30 @@ class StudyMateApp extends ConsumerWidget {
         !flashcardsReady) {
       return MaterialApp(
         title: 'StudyMate AI',
+        locale: locale,
+        supportedLocales: studySupportedLocales,
+        localizationsDelegates: studyLocalizationDelegates,
         debugShowCheckedModeBanner: false,
         theme: ThemeData.dark(),
         home: Scaffold(
-          body: Center(
-            child: storageFailed
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('Không mở được dữ liệu trên thiết bị.'),
-                      TextButton(
-                        onPressed: () => ref.invalidate(studyDatabaseProvider),
-                        child: const Text('Thử lại'),
-                      ),
-                    ],
-                  )
-                : const CircularProgressIndicator(),
+          body: Builder(
+            builder: (context) => Center(
+              child: storageFailed
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          context.tr('Không mở được dữ liệu trên thiết bị.'),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              ref.invalidate(studyDatabaseProvider),
+                          child: Text(context.tr('Thử lại')),
+                        ),
+                      ],
+                    )
+                  : const CircularProgressIndicator(),
+            ),
           ),
         ),
       );
@@ -296,6 +327,9 @@ class StudyMateApp extends ConsumerWidget {
 
     return MaterialApp.router(
       title: 'StudyMate AI',
+      locale: locale,
+      supportedLocales: studySupportedLocales,
+      localizationsDelegates: studyLocalizationDelegates,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
       routerConfig: router ?? appRouter,

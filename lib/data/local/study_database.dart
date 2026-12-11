@@ -140,6 +140,29 @@ class LocalNoteImages extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class LocalStudyTasks extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class LocalStudySessions extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text()();
+  // Bits 0 through 6 represent Monday through Sunday.
+  IntColumn get weekdayMask => integer()();
+  IntColumn get startMinute => integer()();
+  IntColumn get endMinute => integer()();
+  TextColumn get details => text().withDefault(const Constant(''))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     LocalSubjects,
@@ -152,6 +175,8 @@ class LocalNoteImages extends Table {
     SyncImportGuard,
     LocalNoteResolutions,
     LocalNoteImages,
+    LocalStudyTasks,
+    LocalStudySessions,
   ],
 )
 class StudyDatabase extends _$StudyDatabase {
@@ -174,13 +199,14 @@ class StudyDatabase extends _$StudyDatabase {
   final bool _tracksChanges;
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (migrator) async {
       await transaction(() async {
         await migrator.createAll();
+        await _insertStudyScheduleSeed(this);
         if (!_tracksChanges) {
           await _insertStudySeed(this);
           await _insertFlashcardSeed(this);
@@ -230,6 +256,13 @@ class StudyDatabase extends _$StudyDatabase {
         }
         if (from >= 2 && from < 9) {
           await migrator.addColumn(localQuizzes, localQuizzes.subjectId);
+        }
+        if (from < 10) {
+          await migrator.createTable(localStudyTasks);
+        }
+        if (from < 11) {
+          await migrator.createTable(localStudySessions);
+          await _insertStudyScheduleSeed(this);
         }
         if (_tracksChanges) await _createSyncTriggers(this);
       });

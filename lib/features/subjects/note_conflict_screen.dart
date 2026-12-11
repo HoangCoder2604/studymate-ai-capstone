@@ -1,3 +1,4 @@
+import '../../core/l10n/study_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -46,7 +47,7 @@ class _NoteConflictScreenState extends ConsumerState<NoteConflictScreen> {
         setState(
           () => _error = error is StateError
               ? error.message.toString()
-              : 'Không lưu được lựa chọn. Hãy thử lại.',
+              : context.tr("Không lưu được lựa chọn. Hãy thử lại."),
         );
       }
     } finally {
@@ -62,18 +63,24 @@ class _NoteConflictScreenState extends ConsumerState<NoteConflictScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(keepCopy ? 'Giữ bản xung đột?' : 'Giữ bản gốc?'),
-        content: const Text(
-          'Sau khi đồng bộ, ghi chú gốc sẽ chứa bản bạn chọn. Bản xung đột sẽ bị xóa khỏi danh sách trên mọi thiết bị.',
+        title: Text(
+          keepCopy
+              ? context.tr("Giữ bản xung đột?")
+              : context.tr("Giữ bản gốc?"),
+        ),
+        content: Text(
+          context.tr(
+            "Sau khi đồng bộ, ghi chú gốc sẽ chứa bản bạn chọn. Bản xung đột sẽ bị xóa khỏi danh sách trên mọi thiết bị.",
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
+            child: Text(context.tr("Hủy")),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Xác nhận giữ bản'),
+            child: Text(context.tr("Xác nhận giữ bản")),
           ),
         ],
       ),
@@ -133,22 +140,26 @@ class _NoteConflictScreenState extends ConsumerState<NoteConflictScreen> {
         !_busy;
 
     return FigmaScaffold(
-      appBar: AppBar(title: const Text('So sánh hai bản ghi chú')),
+      appBar: AppBar(title: Text(context.tr("So sánh hai bản ghi chú"))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           if (pending)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 16),
               child: Text(
-                'Đang chờ đồng bộ. App sẽ giữ cả hai bản cho đến khi Firestore xác nhận.',
+                context.tr(
+                  "Đang chờ đồng bộ. App sẽ giữ cả hai bản cho đến khi Firestore xác nhận.",
+                ),
               ),
             ),
           if (resolution?.status == NoteResolutionStatus.stale && bothAvailable)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 16),
               child: Text(
-                'Có thay đổi mới trên thiết bị khác. Hãy so sánh lại hai bản trước khi chọn.',
+                context.tr(
+                  "Có thay đổi mới trên thiết bị khác. Hãy so sánh lại hai bản trước khi chọn.",
+                ),
               ),
             ),
           if (_error != null)
@@ -162,27 +173,35 @@ class _NoteConflictScreenState extends ConsumerState<NoteConflictScreen> {
           if (!bothAvailable) ...[
             Text(
               original != null
-                  ? 'Bản xung đột đã được xử lý hoặc đã bị xóa.'
-                  : 'Ghi chú gốc hiện không có trên thiết bị.',
+                  ? context.tr("Bản xung đột đã được xử lý hoặc đã bị xóa.")
+                  : context.tr("Ghi chú gốc hiện không có trên thiết bị."),
             ),
             if (original != null) ...[
               const SizedBox(height: 16),
               FigmaPrimaryButton(
-                label: 'Mở ghi chú kết quả',
+                label: context.tr("Mở ghi chú kết quả"),
                 onPressed: _openResult,
               ),
             ],
             if (original == null && copy != null)
-              _NoteVersion(label: 'Bản xung đột', note: copy),
+              _NoteVersion(label: context.tr("Bản xung đột"), note: copy),
           ] else if (resolution?.status == NoteResolutionStatus.applied) ...[
-            const Text(
-              'Đã lưu lên Firestore. Đang cập nhật ghi chú trên thiết bị…',
+            Text(
+              context.tr(
+                "Đã lưu lên Firestore. Đang cập nhật ghi chú trên thiết bị…",
+              ),
             ),
           ] else ...[
             LayoutBuilder(
               builder: (_, constraints) {
-                final first = _NoteVersion(label: 'Bản gốc', note: original);
-                final second = _NoteVersion(label: 'Bản xung đột', note: copy);
+                final first = _NoteVersion(
+                  label: context.tr("Bản gốc"),
+                  note: original,
+                );
+                final second = _NoteVersion(
+                  label: context.tr("Bản xung đột"),
+                  note: copy,
+                );
                 return constraints.maxWidth >= 700
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,21 +219,21 @@ class _NoteConflictScreenState extends ConsumerState<NoteConflictScreen> {
             ),
             const SizedBox(height: 20),
             FigmaPrimaryButton(
-              label: 'Giữ bản gốc',
+              label: context.tr("Giữ bản gốc"),
               onPressed: canResolve
                   ? () => _keep(original, copy, keepCopy: false)
                   : null,
             ),
             const SizedBox(height: 10),
             FigmaPrimaryButton(
-              label: 'Giữ bản xung đột',
+              label: context.tr("Giữ bản xung đột"),
               onPressed: canResolve
                   ? () => _keep(original, copy, keepCopy: true)
                   : null,
             ),
             const SizedBox(height: 10),
             FigmaPrimaryButton(
-              label: 'Gộp nội dung',
+              label: context.tr("Gộp nội dung"),
               onPressed: canResolve ? () => _merge(original, copy) : null,
             ),
           ],
@@ -295,40 +314,44 @@ class _MergeDialogState extends State<_MergeDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Gộp hai bản ghi chú'),
+      title: Text(context.tr("Gộp hai bản ghi chú")),
       scrollable: true,
       content: Form(
         key: _form,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Sau khi đồng bộ, bản gộp sẽ thay nội dung ghi chú gốc và bản xung đột sẽ bị xóa khỏi danh sách.',
+            Text(
+              context.tr(
+                "Sau khi đồng bộ, bản gộp sẽ thay nội dung ghi chú gốc và bản xung đột sẽ bị xóa khỏi danh sách.",
+              ),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _title,
-              decoration: const InputDecoration(
-                labelText: 'Tiêu đề sau khi gộp',
+              decoration: InputDecoration(
+                labelText: context.tr("Tiêu đề sau khi gộp"),
               ),
               validator: (value) =>
-                  value!.trim().isEmpty ? 'Nhập tiêu đề' : null,
+                  value!.trim().isEmpty ? context.tr("Nhập tiêu đề") : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _content,
               minLines: 4,
               maxLines: 10,
-              decoration: const InputDecoration(labelText: 'Nội dung đã gộp'),
+              decoration: InputDecoration(
+                labelText: context.tr("Nội dung đã gộp"),
+              ),
               validator: (value) =>
-                  value!.trim().isEmpty ? 'Nhập nội dung' : null,
+                  value!.trim().isEmpty ? context.tr("Nhập nội dung") : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _takeaway,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Ý chính sau khi gộp',
+              decoration: InputDecoration(
+                labelText: context.tr("Ý chính sau khi gộp"),
               ),
             ),
           ],
@@ -337,7 +360,7 @@ class _MergeDialogState extends State<_MergeDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Hủy'),
+          child: Text(context.tr("Hủy")),
         ),
         FilledButton(
           onPressed: () {
@@ -351,7 +374,7 @@ class _MergeDialogState extends State<_MergeDialog> {
               ),
             );
           },
-          child: const Text('Lưu bản gộp'),
+          child: Text(context.tr("Lưu bản gộp")),
         ),
       ],
     );

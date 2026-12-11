@@ -1,5 +1,28 @@
 part of 'study_database.dart';
 
+Future<void> _insertStudyScheduleSeed(StudyDatabase db) {
+  return db.batch((batch) {
+    batch.insertAll(db.localStudySessions, [
+      LocalStudySessionsCompanion.insert(
+        id: 'weekly-python',
+        title: 'Lập trình Python & Cấu trúc dữ liệu',
+        weekdayMask: 0x07,
+        startMinute: 20 * 60,
+        endMinute: 21 * 60 + 30,
+        details: const Value('Luyện Quiz AI & Flashcard'),
+      ),
+      LocalStudySessionsCompanion.insert(
+        id: 'weekly-math-english',
+        title: 'Toán cao cấp & Tiếng Anh học thuật',
+        weekdayMask: 0x78,
+        startMinute: 19 * 60 + 30,
+        endMinute: 21 * 60,
+        details: const Value('Tóm tắt tài liệu & Từ vựng'),
+      ),
+    ]);
+  });
+}
+
 Future<void> _insertFlashcardSeed(StudyDatabase db) {
   return db.batch((batch) {
     batch.insertAll(db.localFlashcards, [

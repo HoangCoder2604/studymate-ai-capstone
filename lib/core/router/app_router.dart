@@ -1,3 +1,4 @@
+import '../l10n/study_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -39,7 +40,7 @@ GoRouter createAppRouter({
     body: Center(
       child: ElevatedButton(
         onPressed: () => context.go('/home'),
-        child: const Text('Quay về Trang chủ'),
+        child: Text(context.tr('Quay về Trang chủ')),
       ),
     ),
   ),
@@ -214,7 +215,14 @@ GoRouter createAppRouter({
     GoRoute(path: '/ai-chat', builder: (_, __) => const AiTutorChatScreen()),
     GoRoute(
       path: '/ai-answer-detail',
-      builder: (_, __) => const AiAnswerDetailScreen(),
+      builder: (_, state) {
+        final answer = state.extra;
+        return answer is AiTutorAnswer
+            ? AiAnswerDetailScreen(answer: answer)
+            : const _NotFoundFallback(
+                message: 'Chưa có câu trả lời của Gia sư AI.',
+              );
+      },
     ),
     GoRoute(path: '/ai-summary', builder: (_, __) => const AiSummaryScreen()),
     GoRoute(path: '/pomodoro', builder: (_, __) => const PomodoroScreen()),
@@ -250,18 +258,18 @@ class _NotFoundFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.bgDark,
-      appBar: AppBar(title: const Text('Thông báo')),
+      appBar: AppBar(title: Text(context.tr("Thông báo"))),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(message, style: const TextStyle(fontSize: 16)),
+              Text(context.tr(message), style: const TextStyle(fontSize: 16)),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () => context.go('/home'),
-                child: const Text('Về Trang chủ'),
+                child: Text(context.tr("Về Trang chủ")),
               ),
             ],
           ),
@@ -306,10 +314,10 @@ class MainShell extends ConsumerWidget {
               if (i == 3) context.go('/profile');
             },
             destinations: [
-              const NavigationDestination(
+              NavigationDestination(
                 icon: Icon(Icons.home_outlined),
                 selectedIcon: Icon(Icons.home_rounded),
-                label: 'Trang chủ',
+                label: context.tr("Trang chủ"),
               ),
               NavigationDestination(
                 icon: KeyedSubtree(
@@ -317,7 +325,7 @@ class MainShell extends ConsumerWidget {
                   child: const Icon(Icons.folder_outlined),
                 ),
                 selectedIcon: const Icon(Icons.folder_rounded),
-                label: 'Môn học',
+                label: context.tr("Môn học"),
               ),
               NavigationDestination(
                 icon: KeyedSubtree(
@@ -325,7 +333,7 @@ class MainShell extends ConsumerWidget {
                   child: const Icon(Icons.bar_chart_outlined),
                 ),
                 selectedIcon: const Icon(Icons.bar_chart_rounded),
-                label: 'Lịch sử',
+                label: context.tr("Lịch sử"),
               ),
               NavigationDestination(
                 icon: KeyedSubtree(
@@ -333,7 +341,7 @@ class MainShell extends ConsumerWidget {
                   child: const Icon(Icons.person_outline),
                 ),
                 selectedIcon: const Icon(Icons.person_rounded),
-                label: 'Cá nhân',
+                label: context.tr("Cá nhân"),
               ),
             ],
           ),

@@ -301,6 +301,9 @@ final notificationsProvider =
 // 6. User Profile State
 final studyPreferencesProvider = Provider<SharedPreferences?>((ref) => null);
 const _languageKey = 'study.language';
+
+String? savedStudyLanguage(SharedPreferences? preferences) =>
+    preferences?.getString(_languageKey);
 const _dailyReminderKey = 'study.dailyReminder';
 const _interestsKey = 'study.interests';
 
@@ -407,12 +410,14 @@ final userProfileProvider =
         preferences,
         UserProfileState().copyWith(
           email: ref.watch(accountEmailProvider),
-          name: profile?.name ?? (displayName?.isNotEmpty == true ? displayName : null),
+          name:
+              profile?.name ??
+              (displayName?.isNotEmpty == true ? displayName : null),
           goal: profile?.goal,
           interests: savedInterests != null && savedInterests.isNotEmpty
               ? savedInterests
               : null,
-          language: preferences?.getString(_languageKey),
+          language: savedStudyLanguage(preferences),
           dailyReminder: preferences?.getBool(_dailyReminderKey),
         ),
       );
@@ -516,18 +521,21 @@ class AiStudyService {
       // Ignore non-JSON error payloads.
     }
     return switch (statusCode) {
-      400 => detail?.isNotEmpty == true
-          ? detail!
-          : 'Dữ liệu gửi lên AI không hợp lệ.',
+      400 =>
+        detail?.isNotEmpty == true
+            ? detail!
+            : 'Dữ liệu gửi lên AI không hợp lệ.',
       401 => 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-      502 => detail?.isNotEmpty == true
-          ? detail!
-          : 'Máy chủ AI không nhận được phản hồi hợp lệ từ Gemini.',
+      502 =>
+        detail?.isNotEmpty == true
+            ? detail!
+            : 'Máy chủ AI không nhận được phản hồi hợp lệ từ Gemini.',
       503 => 'Dịch vụ AI chưa sẵn sàng hoặc đang khởi động. Hãy thử lại sau.',
       504 => 'Gemini phản hồi quá thời gian chờ. Vui lòng thử lại.',
-      _ => detail?.isNotEmpty == true
-          ? detail!
-          : 'Lỗi kết nối máy chủ AI (HTTP $statusCode).',
+      _ =>
+        detail?.isNotEmpty == true
+            ? detail!
+            : 'Lỗi kết nối máy chủ AI (HTTP $statusCode).',
     };
   }
 
@@ -556,7 +564,11 @@ class AiStudyService {
   ) async* {
     // Preserve offline/widget-test mode when neither AI_API_URL nor Firebase is configured.
     if (baseUrl == null && getToken == null) {
-      await for (final log in streamGenerateQuestions(note, count, difficulty)) {
+      await for (final log in streamGenerateQuestions(
+        note,
+        count,
+        difficulty,
+      )) {
         yield AiQuizLogEvent(log);
       }
       yield AiQuizResultEvent(buildQuestionsFromNote(note, count));
@@ -583,9 +595,9 @@ class AiStudyService {
           .send(request)
           .timeout(const Duration(seconds: 30));
       if (response.statusCode != 200) {
-        final body = await response.stream
-            .bytesToString()
-            .timeout(const Duration(seconds: 10));
+        final body = await response.stream.bytesToString().timeout(
+          const Duration(seconds: 10),
+        );
         throw AiServiceException(_mapHttpError(response.statusCode, body));
       }
 
@@ -665,11 +677,15 @@ class AiStudyService {
           )
           .timeout(const Duration(seconds: 45));
       if (response.statusCode != 200) {
-        throw AiServiceException(_mapHttpError(response.statusCode, response.body));
+        throw AiServiceException(
+          _mapHttpError(response.statusCode, response.body),
+        );
       }
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Map) {
-        throw const AiServiceException('Phản hồi tóm tắt không đúng định dạng.');
+        throw const AiServiceException(
+          'Phản hồi tóm tắt không đúng định dạng.',
+        );
       }
       return AiSummaryResult.fromJson(Map<String, dynamic>.from(decoded));
     } catch (error) {
@@ -702,12 +718,16 @@ class AiStudyService {
           )
           .timeout(const Duration(seconds: 45));
       if (response.statusCode != 200) {
-        throw AiServiceException(_mapHttpError(response.statusCode, response.body));
+        throw AiServiceException(
+          _mapHttpError(response.statusCode, response.body),
+        );
       }
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       final reply = decoded is Map ? decoded['reply']?.toString().trim() : null;
       if (reply == null || reply.isEmpty) {
-        throw const AiServiceException('AI Tutor không trả về nội dung phản hồi.');
+        throw const AiServiceException(
+          'AI Tutor không trả về nội dung phản hồi.',
+        );
       }
       return reply;
     } catch (error) {

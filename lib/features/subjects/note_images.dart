@@ -1,3 +1,4 @@
+import '../../core/l10n/study_localizations.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -20,7 +21,10 @@ class NoteImages extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Ảnh đính kèm', style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            context.tr("Ảnh đính kèm"),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 10,
@@ -30,10 +34,10 @@ class NoteImages extends ConsumerWidget {
                 NoteImageTile(
                   bytes: image.bytes,
                   caption: image.bytes == null
-                      ? 'Chờ tải ảnh'
+                      ? context.tr("Chờ tải ảnh")
                       : image.uploaded
-                      ? 'Đã lưu trên máy'
-                      : 'Chờ tải lên',
+                      ? context.tr("Đã lưu trên máy")
+                      : context.tr("Chờ tải lên"),
                 ),
             ],
           ),
@@ -88,7 +92,7 @@ class NoteImageTile extends StatelessWidget {
                             data,
                             fit: BoxFit.cover,
                             cacheWidth: 280,
-                            semanticLabel: 'Ảnh đính kèm',
+                            semanticLabel: context.tr("Ảnh đính kèm"),
                             errorBuilder: (_, __, ___) =>
                                 const Icon(Icons.broken_image_outlined),
                           ),
@@ -100,7 +104,7 @@ class NoteImageTile extends StatelessWidget {
                   top: 0,
                   right: 0,
                   child: IconButton.filled(
-                    tooltip: 'Bỏ ảnh đã chọn',
+                    tooltip: context.tr("Bỏ ảnh đã chọn"),
                     onPressed: onRemove,
                     icon: const Icon(Icons.close, size: 18),
                   ),

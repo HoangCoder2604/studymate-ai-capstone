@@ -1,3 +1,4 @@
+import '../../core/l10n/study_localizations.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,38 +18,45 @@ class QuizIntroScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return FigmaScaffold(
       orbColor: AppTheme.accentAmber,
-      appBar: AppBar(title: const Text('Hướng dẫn trước khi làm bài')),
+      appBar: AppBar(title: Text(context.tr("Hướng dẫn trước khi làm bài"))),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
             FigmaHeroBanner(
-              badge: 'Sẵn sàng kiểm tra',
-              title: 'Bạn đã sẵn sàng?',
-              subtitle:
-                  'Bộ câu hỏi AI được biên soạn từ ghi chú "${session.title}".',
+              badge: context.tr("Sẵn sàng kiểm tra"),
+              title: context.tr("Bạn đã sẵn sàng?"),
+              subtitle: context.tr(
+                "Bộ câu hỏi AI được biên soạn từ ghi chú \"{0}\".",
+                [session.title],
+              ),
               color: AppTheme.accentAmber,
               textColor: Colors.black,
             ),
             const SizedBox(height: 16),
             FigmaSectionCard(
-              badge: 'Quy mô bài thi',
+              badge: context.tr("Quy mô bài thi"),
               badgeColor: AppTheme.accentAmber,
-              title: '${session.questions.length} câu hỏi trắc nghiệm',
-              subtitle:
-                  'Mức độ: ${session.difficulty} • Mỗi câu có 4 lựa chọn A, B, C, D.',
+              title: context.tr("{0} câu hỏi trắc nghiệm", [
+                session.questions.length,
+              ]),
+              subtitle: context.tr(
+                "Mức độ: {0} • Mỗi câu có 4 lựa chọn A, B, C, D.",
+                [context.tr(session.difficulty)],
+              ),
             ),
             const SizedBox(height: 10),
-            const FigmaSectionCard(
-              badge: 'Chế độ hỗ trợ',
+            FigmaSectionCard(
+              badge: context.tr("Chế độ hỗ trợ"),
               badgeColor: AppTheme.accentTeal,
-              title: 'Tự động chấm điểm & Giải thích AI',
-              subtitle:
-                  'Bạn có thể tạm dừng bất cứ lúc nào và xem lại đáp án chi tiết.',
+              title: context.tr("Tự động chấm điểm & Giải thích AI"),
+              subtitle: context.tr(
+                "Bạn có thể tạm dừng bất cứ lúc nào và xem lại đáp án chi tiết.",
+              ),
             ),
             const Spacer(),
             FigmaPrimaryButton(
-              label: 'Bắt đầu làm bài',
+              label: context.tr("Bắt đầu làm bài"),
               color: AppTheme.accentAmber,
               textColor: Colors.black,
               onPressed: () => context.pushReplacement('/quiz/${session.id}'),
@@ -109,18 +117,21 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Tạm dừng bài trắc nghiệm',
+            Text(
+              context.tr("Tạm dừng bài trắc nghiệm"),
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
-              'Nghỉ một chút nhé! Bạn đã hoàn thành ${_answers.length}/${widget.quiz.questions.length} câu.',
+              context.tr("Nghỉ một chút nhé! Bạn đã hoàn thành {0}/{1} câu.", [
+                _answers.length,
+                widget.quiz.questions.length,
+              ]),
               style: const TextStyle(color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 20),
             FigmaPrimaryButton(
-              label: 'Tiếp tục làm bài',
+              label: context.tr("Tiếp tục làm bài"),
               color: AppTheme.accentAmber,
               textColor: Colors.black,
               onPressed: () {
@@ -130,7 +141,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             ),
             const SizedBox(height: 10),
             FigmaPrimaryButton(
-              label: 'Thoát về trang chủ',
+              label: context.tr("Thoát về trang chủ"),
               color: AppTheme.bgDark,
               onPressed: () {
                 Navigator.pop(ctx);
@@ -168,7 +179,9 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Không lưu được kết quả. Hãy thử lại.')),
+        SnackBar(
+          content: Text(context.tr("Không lưu được kết quả. Hãy thử lại.")),
+        ),
       );
       return;
     }
@@ -186,7 +199,9 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     return FigmaScaffold(
       orbColor: AppTheme.accentAmber,
       appBar: AppBar(
-        title: Text('Câu hỏi ${_index + 1} / ${questions.length}'),
+        title: Text(
+          context.tr("Câu hỏi {0} / {1}", [_index + 1, questions.length]),
+        ),
         actions: [
           IconButton(
             icon: const Icon(
@@ -213,10 +228,10 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             ),
             const SizedBox(height: 18),
             FigmaSectionCard(
-              badge: 'Câu hỏi ${_index + 1}',
+              badge: context.tr("Câu hỏi {0}", [_index + 1]),
               badgeColor: AppTheme.accentAmber,
               title: q.questionText,
-              subtitle: 'Chọn một đáp án chính xác nhất bên dưới',
+              subtitle: context.tr("Chọn một đáp án chính xác nhất bên dưới"),
             ),
             const SizedBox(height: 16),
             ...List.generate(q.options.length, (optIdx) {
@@ -273,10 +288,10 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             const Spacer(),
             FigmaPrimaryButton(
               label: _saving
-                  ? 'Đang lưu kết quả…'
+                  ? context.tr("Đang lưu kết quả…")
                   : _index < questions.length - 1
-                  ? 'Câu tiếp theo'
-                  : 'Hoàn tất & Xem kết quả',
+                  ? context.tr("Câu tiếp theo")
+                  : context.tr("Hoàn tất & Xem kết quả"),
               color: AppTheme.accentAmber,
               textColor: Colors.black,
               onPressed: _saving || _answers[_index] == null
@@ -309,21 +324,26 @@ class QuizResultScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text(
-            'Hoàn thành bài trắc nghiệm 🎉',
+          Text(
+            context.tr("Hoàn thành bài trắc nghiệm 🎉"),
             style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 16),
           FigmaHeroBanner(
-            badge: 'Kết quả tổng hợp',
-            title:
-                '$percent% — ${result.score}/${result.totalQuestions} câu đúng',
-            subtitle:
-                'Thời gian hoàn thành: ${result.durationSeconds} giây • Đã lưu vào lịch sử học tập.',
+            badge: context.tr("Kết quả tổng hợp"),
+            title: context.tr("{0}% — {1}/{2} câu đúng", [
+              percent,
+              result.score,
+              result.totalQuestions,
+            ]),
+            subtitle: context.tr(
+              "Thời gian hoàn thành: {0} giây • Đã lưu vào lịch sử học tập.",
+              [result.durationSeconds],
+            ),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'Đáp án & Giải thích chi tiết',
+          Text(
+            context.tr("Đáp án & Giải thích chi tiết"),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
@@ -334,25 +354,27 @@ class QuizResultScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 10),
               child: FigmaSectionCard(
                 badge: correct
-                    ? 'Câu ${i + 1} • Chính xác'
-                    : 'Câu ${i + 1} • Cần ôn lại',
+                    ? context.tr("Câu {0} • Chính xác", [i + 1])
+                    : context.tr("Câu {0} • Cần ôn lại", [i + 1]),
                 badgeColor: correct
                     ? AppTheme.accentTeal
                     : AppTheme.accentAmber,
                 title: q.questionText,
-                subtitle:
-                    'Đáp án đúng: ${q.options[q.correctIndex]}\nGiải thích: ${q.explanation}',
+                subtitle: context.tr("Đáp án đúng: {0}\nGiải thích: {1}", [
+                  q.options[q.correctIndex],
+                  q.explanation,
+                ]),
               ),
             );
           }),
           const SizedBox(height: 16),
           FigmaPrimaryButton(
-            label: 'Ôn tập Flashcard',
+            label: context.tr("Ôn tập Flashcard"),
             onPressed: () => context.push('/flashcards'),
           ),
           const SizedBox(height: 10),
           FigmaPrimaryButton(
-            label: 'Về trang chủ',
+            label: context.tr("Về trang chủ"),
             color: AppTheme.cardDark,
             onPressed: () => context.go('/home'),
           ),

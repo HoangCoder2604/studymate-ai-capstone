@@ -1,3 +1,4 @@
+import '../../core/l10n/study_localizations.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -79,7 +80,6 @@ class _SpotlightTutorialOverlayState
     final step = steps[safeIndex];
     _scheduleMeasure(step, safeIndex);
 
-    final size = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
     final rect = _targetRect;
     final isIntro = step.targetKey == null || rect == null;
@@ -115,7 +115,6 @@ class _SpotlightTutorialOverlayState
               )
             else
               _PositionedTooltip(
-                screenSize: size,
                 safePadding: padding,
                 spotlight: rect,
                 child: _TutorialTooltipCard(
@@ -133,49 +132,65 @@ class _SpotlightTutorialOverlayState
 
 class _PositionedTooltip extends StatelessWidget {
   const _PositionedTooltip({
-    required this.screenSize,
     required this.safePadding,
     required this.spotlight,
     required this.child,
   });
 
-  final Size screenSize;
   final EdgeInsets safePadding;
   final Rect spotlight;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final spaceBelow =
-        screenSize.height - safePadding.bottom - spotlight.bottom;
-    final spaceAbove = spotlight.top - safePadding.top;
-    final placeBelow = spaceBelow >= 230 || spaceBelow >= spaceAbove;
-    const horizontalPadding = 16.0;
-
-    if (placeBelow) {
-      final top = math.min(
-        spotlight.bottom + 14,
-        math.max(safePadding.top + 12, screenSize.height - 280),
-      );
-      return Positioned(
-        left: horizontalPadding,
-        right: horizontalPadding,
-        top: top,
-        child: child,
-      );
-    }
-
-    final bottom = math.min(
-      screenSize.height - spotlight.top + 14,
-      math.max(safePadding.bottom + 12, screenSize.height - 280),
-    );
-    return Positioned(
-      left: horizontalPadding,
-      right: horizontalPadding,
-      bottom: bottom,
-      child: child,
+    return Positioned.fill(
+      child: CustomSingleChildLayout(
+        delegate: _TooltipLayout(safePadding, spotlight),
+        child: SingleChildScrollView(child: child),
+      ),
     );
   }
+}
+
+class _TooltipLayout extends SingleChildLayoutDelegate {
+  const _TooltipLayout(this.safePadding, this.spotlight);
+
+  final EdgeInsets safePadding;
+  final Rect spotlight;
+  static const horizontalPadding = 16.0;
+  static const gap = 12.0;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    return BoxConstraints(
+      minWidth: math.max(0.0, constraints.maxWidth - 2 * horizontalPadding),
+      maxWidth: math.max(0.0, constraints.maxWidth - 2 * horizontalPadding),
+      maxHeight: math.max(
+        0.0,
+        constraints.maxHeight - safePadding.vertical - 2 * gap,
+      ),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final top = safePadding.top + gap;
+    final bottom = size.height - safePadding.bottom - gap;
+    final below = spotlight.bottom + gap;
+    final above = spotlight.top - gap;
+    final preferred =
+        bottom - below >= childSize.height || bottom - below >= above - top
+        ? below
+        : above - childSize.height;
+    return Offset(
+      horizontalPadding,
+      preferred.clamp(top, math.max(top, bottom - childSize.height)).toDouble(),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_TooltipLayout old) =>
+      safePadding != old.safePadding || spotlight != old.spotlight;
 }
 
 class _TutorialTooltipCard extends ConsumerWidget {
@@ -234,8 +249,12 @@ class _TutorialTooltipCard extends ConsumerWidget {
                   children: [
                     Text(
                       isFirst
-                          ? step.badge
-                          : 'Bước $stepIndex / ${totalSteps - 1} • ${step.badge}',
+                          ? context.tr(step.badge)
+                          : context.tr("Bước {0} / {1} • {2}", [
+                              stepIndex,
+                              totalSteps - 1,
+                              context.tr(step.badge),
+                            ]),
                       style: TextStyle(
                         color: step.accentColor,
                         fontSize: 12,
@@ -244,7 +263,7 @@ class _TutorialTooltipCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      step.title,
+                      context.tr(step.title),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 16.5,
@@ -261,13 +280,16 @@ class _TutorialTooltipCard extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   minimumSize: const Size(0, 32),
                 ),
-                child: const Text('Bỏ qua', style: TextStyle(fontSize: 12.5)),
+                child: Text(
+                  context.tr("Bỏ qua"),
+                  style: TextStyle(fontSize: 12.5),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            step.description,
+            context.tr(step.description),
             style: const TextStyle(
               color: Color(0xFFD6DCE8),
               fontSize: 13.5,
@@ -275,7 +297,11 @@ class _TutorialTooltipCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 4,
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -293,16 +319,14 @@ class _TutorialTooltipCard extends ConsumerWidget {
                   );
                 }),
               ),
-              const Spacer(),
               if (!isFirst)
                 TextButton(
                   onPressed: controller.previousStep,
                   style: TextButton.styleFrom(
                     foregroundColor: AppTheme.textSecondary,
                   ),
-                  child: const Text('Quay lại'),
+                  child: Text(context.tr("Quay lại")),
                 ),
-              const SizedBox(width: 6),
               ElevatedButton(
                 onPressed: controller.nextStep,
                 style: ElevatedButton.styleFrom(
@@ -317,8 +341,10 @@ class _TutorialTooltipCard extends ConsumerWidget {
                   ),
                 ),
                 child: Text(
-                  step.primaryActionLabel ??
-                      (isLast ? 'Bắt đầu sử dụng' : 'Tiếp theo'),
+                  context.tr(
+                    step.primaryActionLabel ??
+                        (isLast ? 'Bắt đầu sử dụng' : 'Tiếp theo'),
+                  ),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),

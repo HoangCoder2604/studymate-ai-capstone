@@ -82,6 +82,8 @@ void main() {
       // 6. Đăng nhập tài khoản mới khác (uid-new-b): tutorial tự bật lại cho người mới.
       await mountForUser('uid-new-b');
       expect(find.byKey(const Key('tutorial_tooltip_card')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
     },
   );
 }

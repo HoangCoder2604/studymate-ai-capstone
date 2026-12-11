@@ -1,3 +1,4 @@
+import '../../core/l10n/study_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,8 +46,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         await auth.sendPasswordResetEmail(email: email);
         if (mounted) {
           setState(
-            () => _message =
-                'Nếu địa chỉ này có tài khoản, hãy kiểm tra email để đặt lại mật khẩu.',
+            () => _message = context.tr(
+              "Nếu địa chỉ này có tài khoản, hãy kiểm tra email để đặt lại mật khẩu.",
+            ),
           );
         }
       } else if (_register) {
@@ -68,17 +70,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       if (!mounted) return;
       setState(() {
         _message = switch (error.code) {
-          'network-request-failed' =>
-            'Cần kết nối mạng để đăng nhập, đăng ký hoặc đặt lại mật khẩu.',
-          'weak-password' => 'Mật khẩu chưa đủ mạnh.',
-          'email-already-in-use' => 'Email này đã được đăng ký.',
-          'invalid-email' => 'Địa chỉ email không hợp lệ.',
+          'network-request-failed' => context.tr(
+            "Cần kết nối mạng để đăng nhập, đăng ký hoặc đặt lại mật khẩu.",
+          ),
+          'weak-password' => context.tr("Mật khẩu chưa đủ mạnh."),
+          'email-already-in-use' => context.tr("Email này đã được đăng ký."),
+          'invalid-email' => context.tr("Địa chỉ email không hợp lệ."),
           'invalid-credential' || 'wrong-password' || 'user-not-found' =>
             widget.resetPassword
-                ? 'Nếu địa chỉ này có tài khoản, hãy kiểm tra email để đặt lại mật khẩu.'
-                : 'Email hoặc mật khẩu không đúng.',
-          'too-many-requests' => 'Có quá nhiều yêu cầu. Hãy thử lại sau.',
-          _ => 'Không hoàn tất được yêu cầu. Hãy thử lại.',
+                ? context.tr(
+                    "Nếu địa chỉ này có tài khoản, hãy kiểm tra email để đặt lại mật khẩu.",
+                  )
+                : context.tr("Email hoặc mật khẩu không đúng."),
+          'too-many-requests' => context.tr(
+            "Có quá nhiều yêu cầu. Hãy thử lại sau.",
+          ),
+          _ => context.tr("Không hoàn tất được yêu cầu. Hãy thử lại."),
         };
       });
     } finally {
@@ -91,10 +98,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final auth = ref.watch(firebaseAuthProvider);
     final openLegacy = ref.watch(openLegacyDataProvider);
     final title = widget.resetPassword
-        ? 'Đặt lại mật khẩu'
+        ? context.tr("Đặt lại mật khẩu")
         : _register
-        ? 'Tạo tài khoản'
-        : 'Đăng nhập';
+        ? context.tr("Tạo tài khoản")
+        : context.tr("Đăng nhập");
 
     return FigmaScaffold(
       appBar: widget.resetPassword ? AppBar(title: Text(title)) : null,
@@ -107,7 +114,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           ),
           const SizedBox(height: 20),
           if (auth == null)
-            const Text('Bản này chưa có cấu hình Firebase.')
+            Text(context.tr("Bản này chưa có cấu hình Firebase."))
           else
             Form(
               key: _form,
@@ -122,8 +129,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       enabled: !_busy,
                       textCapitalization: TextCapitalization.words,
                       autofillHints: const [AutofillHints.name],
-                      decoration: const InputDecoration(
-                        labelText: 'Họ và tên (tùy chọn)',
+                      decoration: InputDecoration(
+                        labelText: context.tr("Họ và tên (tùy chọn)"),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -136,7 +143,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     decoration: const InputDecoration(labelText: 'Email'),
                     validator: (value) => value?.trim().contains('@') == true
                         ? null
-                        : 'Nhập địa chỉ email hợp lệ.',
+                        : context.tr("Nhập địa chỉ email hợp lệ."),
                   ),
                   if (!widget.resetPassword) ...[
                     const SizedBox(height: 12),
@@ -150,9 +157,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             : AutofillHints.password,
                       ],
                       decoration: InputDecoration(
-                        labelText: 'Mật khẩu',
+                        labelText: context.tr("Mật khẩu"),
                         suffixIcon: IconButton(
-                          tooltip: _obscure ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                          tooltip: _obscure
+                              ? context.tr("Hiện mật khẩu")
+                              : context.tr("Ẩn mật khẩu"),
                           icon: Icon(
                             _obscure
                                 ? Icons.visibility_outlined
@@ -165,8 +174,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           (value?.length ?? 0) >= (_register ? 6 : 1)
                           ? null
                           : _register
-                          ? 'Mật khẩu cần ít nhất 6 ký tự.'
-                          : 'Nhập mật khẩu.',
+                          ? context.tr("Mật khẩu cần ít nhất 6 ký tự.")
+                          : context.tr("Nhập mật khẩu."),
                     ),
                   ],
                   if (_message != null) ...[
@@ -176,9 +185,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   const SizedBox(height: 20),
                   FigmaPrimaryButton(
                     label: _busy
-                        ? 'Đang xử lý…'
+                        ? context.tr("Đang xử lý…")
                         : widget.resetPassword
-                        ? 'Gửi email đặt lại mật khẩu'
+                        ? context.tr("Gửi email đặt lại mật khẩu")
                         : title,
                     onPressed: _busy ? null : () => _submit(auth),
                   ),
@@ -188,7 +197,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         onPressed: _busy
                             ? null
                             : () => context.push('/forgot-password'),
-                        child: const Text('Quên mật khẩu?'),
+                        child: Text(context.tr("Quên mật khẩu?")),
                       ),
                     TextButton(
                       onPressed: _busy
@@ -199,8 +208,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             }),
                       child: Text(
                         _register
-                            ? 'Đã có tài khoản? Đăng nhập'
-                            : 'Chưa có tài khoản? Đăng ký',
+                            ? context.tr("Đã có tài khoản? Đăng nhập")
+                            : context.tr("Chưa có tài khoản? Đăng ký"),
                       ),
                     ),
                   ],
@@ -210,7 +219,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           if (!widget.resetPassword && (auth == null || openLegacy != null))
             TextButton(
               onPressed: _busy ? null : openLegacy ?? () => context.go('/home'),
-              child: const Text('Mở dữ liệu cũ trên thiết bị'),
+              child: Text(context.tr("Mở dữ liệu cũ trên thiết bị")),
             ),
         ],
       ),

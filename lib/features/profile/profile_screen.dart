@@ -1,3 +1,4 @@
+import '../../core/l10n/study_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,7 +23,9 @@ class ProfileScreen extends ConsumerWidget {
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Không lưu được cài đặt. Hãy thử lại.')),
+        SnackBar(
+          content: Text(context.tr("Không lưu được cài đặt. Hãy thử lại.")),
+        ),
       );
     }
   }
@@ -54,24 +57,26 @@ class ProfileScreen extends ConsumerWidget {
     final syncState = ref.watch(syncRuntimeStateProvider).valueOrNull;
 
     String syncSubtitle() {
-      if (sync == null) return 'Dữ liệu cục bộ trên thiết bị.';
+      if (sync == null) return context.tr("Dữ liệu cục bộ trên thiết bị.");
       if (syncState?.isSyncing == true) {
-        return 'Đang đồng bộ dữ liệu với Firestore…';
+        return context.tr("Đang đồng bộ dữ liệu với Firestore…");
       }
       final parts = <String>[];
       if (pending == null) {
-        parts.add('Đang kiểm tra hàng đợi đồng bộ…');
+        parts.add(context.tr("Đang kiểm tra hàng đợi đồng bộ…"));
       } else if (pending == 0 && pendingImages == 0) {
-        parts.add('Đã đồng bộ toàn bộ thay đổi của tài khoản này.');
+        parts.add(context.tr("Đã đồng bộ toàn bộ thay đổi của tài khoản này."));
       } else {
-        if (pending > 0) parts.add('$pending thay đổi chờ gửi Firestore');
-        if (pendingImages > 0) parts.add('$pendingImages ảnh chờ tải lên');
+        if (pending > 0)
+          parts.add(context.tr("{0} thay đổi chờ gửi Firestore", [pending]));
+        if (pendingImages > 0)
+          parts.add(context.tr("{0} ảnh chờ tải lên", [pendingImages]));
       }
       final last = syncState?.lastSyncedAt;
       if (last != null) {
         final hh = last.hour.toString().padLeft(2, '0');
         final mm = last.minute.toString().padLeft(2, '0');
-        parts.add('Lần cuối: $hh:$mm');
+        parts.add(context.tr("Lần cuối: {0}:{1}", [hh, mm]));
       }
       return parts.join(' • ');
     }
@@ -80,17 +85,20 @@ class ProfileScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text(
-            'Hồ sơ cá nhân',
+          Text(
+            context.tr("Hồ sơ cá nhân"),
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 16),
           FigmaSectionCard(
-            badge: 'Tài khoản sinh viên',
+            badge: context.tr("Tài khoản sinh viên"),
             title: profile.name,
-            subtitle: '${profile.email} • Mục tiêu: ${profile.goal}',
+            subtitle: context.tr("{0} • Mục tiêu: {1}", [
+              profile.email,
+              profile.goal,
+            ]),
             trailing: IconButton(
-              tooltip: 'Chỉnh sửa hồ sơ',
+              tooltip: context.tr("Chỉnh sửa hồ sơ"),
               icon: const Icon(
                 Icons.edit_outlined,
                 color: AppTheme.primaryPurple,
@@ -100,14 +108,16 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           FigmaSectionCard(
-            badge: sync == null ? 'Lưu trên thiết bị' : 'Đồng bộ Firestore',
+            badge: sync == null
+                ? context.tr("Lưu trên thiết bị")
+                : context.tr("Đồng bộ Firestore"),
             badgeColor: AppTheme.accentTeal,
-            title: 'Dữ liệu học tập ngoại tuyến',
+            title: context.tr("Dữ liệu học tập ngoại tuyến"),
             subtitle: syncSubtitle(),
             trailing: sync == null
                 ? null
                 : IconButton(
-                    tooltip: 'Đồng bộ ngay',
+                    tooltip: context.tr("Đồng bộ ngay"),
                     icon: Icon(
                       syncState?.isSyncing == true
                           ? Icons.hourglass_top_rounded
@@ -120,8 +130,12 @@ class ProfileScreen extends ConsumerWidget {
                             sync.syncNow();
                             imageSync?.syncNow();
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Đang đồng bộ dữ liệu lên đám mây…'),
+                              SnackBar(
+                                content: Text(
+                                  context.tr(
+                                    "Đang đồng bộ dữ liệu lên đám mây…",
+                                  ),
+                                ),
                               ),
                             );
                           },
@@ -129,11 +143,12 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           FigmaSectionCard(
-            badge: 'Hướng dẫn người mới',
+            badge: context.tr("Hướng dẫn người mới"),
             badgeColor: AppTheme.primaryPurple,
-            title: 'Xem lại hướng dẫn sử dụng',
-            subtitle:
-                'Mở lại phần highlight giới thiệu từng tính năng của StudyMate AI',
+            title: context.tr("Xem lại hướng dẫn sử dụng"),
+            subtitle: context.tr(
+              "Mở lại phần highlight giới thiệu từng tính năng của StudyMate AI",
+            ),
             trailing: const Icon(
               Icons.help_outline_rounded,
               color: AppTheme.primaryPurple,
@@ -144,8 +159,8 @@ class ProfileScreen extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 20),
-          const Text(
-            'Giao diện & Ngôn ngữ',
+          Text(
+            context.tr("Giao diện & Ngôn ngữ"),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
@@ -159,8 +174,8 @@ class ProfileScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Ngôn ngữ ứng dụng',
+                Text(
+                  context.tr("Ngôn ngữ ứng dụng"),
                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
                 ),
                 const SizedBox(height: 10),
@@ -195,15 +210,15 @@ class ProfileScreen extends ConsumerWidget {
                   type: MaterialType.transparency,
                   child: SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Nhắc nhở học tập hằng ngày',
+                    title: Text(
+                      context.tr("Nhắc nhở học tập hằng ngày"),
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                       ),
                     ),
-                    subtitle: const Text(
-                      'Thông báo lúc 20:00 mỗi tối',
+                    subtitle: Text(
+                      context.tr("Thông báo lúc 20:00 mỗi tối"),
                       style: TextStyle(
                         fontSize: 12,
                         color: AppTheme.textSecondary,
@@ -224,7 +239,7 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 24),
           FigmaPrimaryButton(
-            label: 'Đăng xuất',
+            label: context.tr("Đăng xuất"),
             color: AppTheme.cardDark,
             onPressed: () async {
               if (leaveAccount == null) {
@@ -236,8 +251,10 @@ class ProfileScreen extends ConsumerWidget {
               } catch (_) {
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Không đăng xuất được. Hãy thử lại.'),
+                  SnackBar(
+                    content: Text(
+                      context.tr("Không đăng xuất được. Hãy thử lại."),
+                    ),
                   ),
                 );
               }
@@ -287,7 +304,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'Không lưu được hồ sơ. Hãy thử lại.';
+        _error = context.tr("Không lưu được hồ sơ. Hãy thử lại.");
       });
       return;
     }
@@ -308,25 +325,29 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'Chỉnh sửa hồ sơ',
+          Text(
+            context.tr("Chỉnh sửa hồ sơ"),
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 14),
           TextField(
             controller: _name,
-            decoration: const InputDecoration(labelText: 'Họ và tên'),
+            decoration: InputDecoration(labelText: context.tr("Họ và tên")),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _goal,
-            decoration: const InputDecoration(labelText: 'Mục tiêu học tập'),
+            decoration: InputDecoration(
+              labelText: context.tr("Mục tiêu học tập"),
+            ),
           ),
           if (_error != null)
             Text(_error!, style: const TextStyle(color: AppTheme.accentRose)),
           const SizedBox(height: 16),
           FigmaPrimaryButton(
-            label: _saving ? 'Đang lưu hồ sơ…' : 'Lưu thay đổi',
+            label: _saving
+                ? context.tr("Đang lưu hồ sơ…")
+                : context.tr("Lưu thay đổi"),
             onPressed: _saving ? null : _save,
           ),
         ],

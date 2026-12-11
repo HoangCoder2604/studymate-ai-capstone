@@ -1,3 +1,4 @@
+import '../../core/l10n/study_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,10 +26,12 @@ class HomeScreen extends ConsumerWidget {
         : (ref.watch(pendingNoteImagesProvider).valueOrNull ?? 0);
     final syncState = ref.watch(syncRuntimeStateProvider).valueOrNull;
     final totalPending = pendingChanges + pendingImages;
-    final unreadCount =
-        ref.watch(notificationsProvider).where((n) => !n.isRead).length;
+    final unreadCount = ref
+        .watch(notificationsProvider)
+        .where((n) => !n.isRead)
+        .length;
     final shortName = profile.name.trim().isEmpty
-        ? 'bạn'
+        ? context.tr("bạn")
         : profile.name.trim().split(RegExp(r'\s+')).last;
 
     return FigmaScaffold(
@@ -47,7 +50,7 @@ class HomeScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Xin chào, $shortName 👋',
+                          context.tr("Xin chào, {0} 👋", [shortName]),
                           style: const TextStyle(
                             fontSize: 23,
                             fontWeight: FontWeight.w800,
@@ -55,7 +58,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Mục tiêu: ${profile.goal}',
+                          context.tr("Mục tiêu: {0}", [profile.goal]),
                           style: const TextStyle(
                             color: AppTheme.textSecondary,
                             fontSize: 12.5,
@@ -131,23 +134,28 @@ class HomeScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Điểm trung bình thực tế',
-                      style: TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 13,
+                    Expanded(
+                      child: Text(
+                        context.tr("Điểm trung bình thực tế"),
+                        style: const TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
-                    Text(
-                      stats.completedQuizzes == 0
-                          ? 'Chưa có điểm'
-                          : '${stats.averageScoreOutOf10.toStringAsFixed(1)} / 10',
-                      style: const TextStyle(
-                        color: AppTheme.primaryPurple,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        stats.completedQuizzes == 0
+                            ? context.tr("Chưa có điểm")
+                            : '${stats.averageScoreOutOf10.toStringAsFixed(1)} / 10',
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          color: AppTheme.primaryPurple,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                        ),
                       ),
                     ),
                   ],
@@ -164,7 +172,15 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Đã hoàn thành ${stats.completedQuizzes} bài quiz • Chuỗi ${stats.streakDays} ngày • ${stats.subjectCount} môn, ${stats.noteCount} ghi chú',
+                  context.tr(
+                    "Đã hoàn thành {0} bài quiz • Chuỗi {1} ngày • {2} môn, {3} ghi chú",
+                    [
+                      stats.completedQuizzes,
+                      stats.streakDays,
+                      stats.subjectCount,
+                      stats.noteCount,
+                    ],
+                  ),
                   style: const TextStyle(
                     color: AppTheme.textSecondary,
                     fontSize: 12,
@@ -195,14 +211,14 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(width: 10),
               _MiniToolTile(
                 icon: Icons.timer_outlined,
-                label: 'Tập trung',
+                label: context.tr("Tập trung"),
                 color: AppTheme.accentBlue,
                 onTap: () => context.push('/pomodoro'),
               ),
               const SizedBox(width: 10),
               _MiniToolTile(
                 icon: Icons.translate_rounded,
-                label: 'Từ vựng',
+                label: context.tr("Từ vựng"),
                 color: AppTheme.accentAmber,
                 onTap: () => context.push('/vocab'),
               ),
@@ -214,15 +230,17 @@ class HomeScreen extends ConsumerWidget {
             key: keys.quickActionsKey,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Hành động nhanh',
+              Text(
+                context.tr("Hành động nhanh"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
               FigmaSectionCard(
                 badge: 'AI Studio',
-                title: 'Tạo câu hỏi AI từ ghi chú',
-                subtitle: 'Chọn ghi chú, tùy chỉnh 5–10 câu, độ khó & streaming',
+                title: context.tr("Tạo câu hỏi AI từ ghi chú"),
+                subtitle: context.tr(
+                  "Chọn ghi chú, tùy chỉnh 5–10 câu, độ khó & streaming",
+                ),
                 trailing: const Icon(
                   Icons.auto_awesome,
                   color: AppTheme.primaryPurple,
@@ -231,10 +249,12 @@ class HomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               FigmaSectionCard(
-                badge: 'Kế hoạch & Lịch tuần',
+                badge: context.tr("Kế hoạch & Lịch tuần"),
                 badgeColor: AppTheme.accentTeal,
-                title: 'Nhiệm vụ hôm nay & Lịch học tuần',
-                subtitle: 'Quản lý mục tiêu học tập và tiến độ từng ngày',
+                title: context.tr("Nhiệm vụ & Lịch học tuần"),
+                subtitle: context.tr(
+                  "Quản lý mục tiêu học tập và tiến độ từng ngày",
+                ),
                 trailing: const Icon(
                   Icons.calendar_today_rounded,
                   color: AppTheme.accentTeal,
@@ -243,10 +263,12 @@ class HomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               FigmaSectionCard(
-                badge: 'Ôn tập chủ động',
+                badge: context.tr("Ôn tập chủ động"),
                 badgeColor: AppTheme.accentBlue,
-                title: 'Bộ thẻ Flashcard & AI Study Summary',
-                subtitle: 'Lật thẻ ghi nhớ 3D và tóm tắt nhanh chương học',
+                title: context.tr("Bộ thẻ Flashcard & AI Study Summary"),
+                subtitle: context.tr(
+                  "Lật thẻ ghi nhớ 3D và tóm tắt nhanh chương học",
+                ),
                 trailing: const Icon(
                   Icons.style_rounded,
                   color: AppTheme.accentBlue,
@@ -257,7 +279,7 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 20),
           FigmaPrimaryButton(
-            label: 'Tạo bài trắc nghiệm AI',
+            label: context.tr("Tạo bài trắc nghiệm AI"),
             icon: Icons.bolt_rounded,
             onPressed: () => context.push('/ai-generator'),
           ),
@@ -288,30 +310,32 @@ class _SyncStatusChip extends StatelessWidget {
         ? (
             Icons.offline_pin_outlined,
             AppTheme.accentTeal,
-            'Chế độ lưu ngoại tuyến trên thiết bị',
+            context.tr("Chế độ lưu ngoại tuyến trên thiết bị"),
           )
         : isSyncing
         ? (
             Icons.sync_rounded,
             AppTheme.accentBlue,
-            'Đang đồng bộ dữ liệu Firestore…',
+            context.tr("Đang đồng bộ dữ liệu Firestore…"),
           )
         : pendingCount > 0
         ? (
             Icons.cloud_upload_outlined,
             AppTheme.accentAmber,
-            '$pendingCount mục đang chờ đồng bộ • Chạm để thử lại',
+            context.tr("{0} mục đang chờ đồng bộ • Chạm để thử lại", [
+              pendingCount,
+            ]),
           )
         : hasError
         ? (
             Icons.cloud_off_rounded,
             AppTheme.accentAmber,
-            'Đang ngoại tuyến • Dữ liệu được lưu an toàn trên máy',
+            context.tr("Đang ngoại tuyến • Dữ liệu được lưu an toàn trên máy"),
           )
         : (
             Icons.cloud_done_outlined,
             AppTheme.accentTeal,
-            'Đã đồng bộ Firestore • Sẵn sàng học offline',
+            context.tr("Đã đồng bộ Firestore • Sẵn sàng học offline"),
           );
 
     return InkWell(
@@ -376,9 +400,13 @@ class _MiniToolTile extends StatelessWidget {
             children: [
               Icon(icon, color: color, size: 22),
               const SizedBox(height: 6),
-              Text(label,
-                  style: const TextStyle(
-                      fontSize: 11.5, fontWeight: FontWeight.w700)),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
           ),
         ),

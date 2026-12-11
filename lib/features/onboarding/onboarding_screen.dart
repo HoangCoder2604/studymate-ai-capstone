@@ -1,3 +1,4 @@
+import '../../core/l10n/study_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,7 +19,7 @@ class OnboardingScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 8),
-            const Row(
+            Row(
               children: [
                 StudyMateLogo(size: 42, showText: false),
                 SizedBox(width: 12),
@@ -33,7 +34,7 @@ class OnboardingScreen extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Người bạn đồng hành học tập thông minh',
+                      context.tr("Người bạn đồng hành học tập thông minh"),
                       style: TextStyle(
                         color: AppTheme.textSecondary,
                         fontSize: 13,
@@ -44,36 +45,39 @@ class OnboardingScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
-            const FigmaSectionCard(
-              badge: 'Tính năng 01',
-              title: 'Học tập hiệu quả',
-              subtitle:
-                  'Tổ chức ghi chú theo từng môn học khoa học, dễ dàng tra cứu mọi lúc.',
+            FigmaSectionCard(
+              badge: context.tr("Tính năng 01"),
+              title: context.tr("Học tập hiệu quả"),
+              subtitle: context.tr(
+                "Tổ chức ghi chú theo từng môn học khoa học, dễ dàng tra cứu mọi lúc.",
+              ),
             ),
             const SizedBox(height: 12),
-            const FigmaSectionCard(
-              badge: 'Tính năng 02',
+            FigmaSectionCard(
+              badge: context.tr("Tính năng 02"),
               badgeColor: AppTheme.accentTeal,
-              title: 'AI tạo câu hỏi',
-              subtitle:
-                  'Biến nội dung bài giảng thành bộ câu hỏi trắc nghiệm và flashcard trong vài giây.',
+              title: context.tr("AI tạo câu hỏi"),
+              subtitle: context.tr(
+                "Biến nội dung bài giảng thành bộ câu hỏi trắc nghiệm và flashcard trong vài giây.",
+              ),
             ),
             const SizedBox(height: 12),
-            const FigmaSectionCard(
-              badge: 'Tính năng 03',
+            FigmaSectionCard(
+              badge: context.tr("Tính năng 03"),
               badgeColor: AppTheme.accentAmber,
-              title: 'Hoạt động ngoại tuyến',
-              subtitle:
-                  'Xem ghi chú, ôn flashcard và làm bài quiz ngay cả khi không có Internet.',
+              title: context.tr("Hoạt động ngoại tuyến"),
+              subtitle: context.tr(
+                "Xem ghi chú, ôn flashcard và làm bài quiz ngay cả khi không có Internet.",
+              ),
             ),
             const Spacer(),
             FigmaPrimaryButton(
-              label: 'Bắt đầu học ngay',
+              label: context.tr("Bắt đầu học ngay"),
               onPressed: () => context.push('/onboarding-goals'),
             ),
             const SizedBox(height: 12),
             FigmaPrimaryButton(
-              label: 'Đã có tài khoản',
+              label: context.tr("Đã có tài khoản"),
               color: AppTheme.cardDark,
               onPressed: () => context.go('/login'),
             ),
@@ -115,16 +119,17 @@ class _OnboardingGoalsScreenState extends ConsumerState<OnboardingGoalsScreen> {
   @override
   Widget build(BuildContext context) {
     return FigmaScaffold(
-      appBar: AppBar(title: const Text('Chọn mục tiêu học tập')),
+      appBar: AppBar(title: Text(context.tr("Chọn mục tiêu học tập"))),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const FigmaHeroBanner(
-              badge: 'Bước 1 / 2',
-              title: 'Học theo cách của riêng bạn',
-              subtitle:
-                  'StudyMate AI sẽ cá nhân hóa lộ trình ôn tập phù hợp với mục tiêu của bạn.',
+            FigmaHeroBanner(
+              badge: context.tr("Bước 1 / 2"),
+              title: context.tr("Học theo cách của riêng bạn"),
+              subtitle: context.tr(
+                "StudyMate AI sẽ cá nhân hóa lộ trình ôn tập phù hợp với mục tiêu của bạn.",
+              ),
             ),
             const SizedBox(height: 18),
             ..._goals.map((g) {
@@ -132,12 +137,14 @@ class _OnboardingGoalsScreenState extends ConsumerState<OnboardingGoalsScreen> {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: FigmaSectionCard(
-                  badge: selected ? 'Đang chọn' : 'Mục tiêu',
+                  badge: selected
+                      ? context.tr("Đang chọn")
+                      : context.tr("Mục tiêu"),
                   badgeColor: selected
                       ? AppTheme.primaryPurple
                       : AppTheme.textSecondary,
-                  title: g['title']!,
-                  subtitle: g['sub']!,
+                  title: context.tr(g['title']!),
+                  subtitle: context.tr(g['sub']!),
                   borderColor: selected
                       ? AppTheme.primaryPurple
                       : AppTheme.borderDark,
@@ -155,7 +162,7 @@ class _OnboardingGoalsScreenState extends ConsumerState<OnboardingGoalsScreen> {
             }),
             const Spacer(),
             FigmaPrimaryButton(
-              label: 'Tiếp tục',
+              label: context.tr("Tiếp tục"),
               onPressed: _savingGoal
                   ? null
                   : () async {
@@ -170,8 +177,10 @@ class _OnboardingGoalsScreenState extends ConsumerState<OnboardingGoalsScreen> {
                       } catch (_) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Không lưu được mục tiêu học tập.'),
+                            SnackBar(
+                              content: Text(
+                                context.tr("Không lưu được mục tiêu học tập."),
+                              ),
                             ),
                           );
                         }
@@ -220,15 +229,17 @@ class _OnboardingInterestsScreenState
   Widget build(BuildContext context) {
     return FigmaScaffold(
       orbColor: AppTheme.accentTeal,
-      appBar: AppBar(title: const Text('Chọn lĩnh vực quan tâm')),
+      appBar: AppBar(title: Text(context.tr("Chọn lĩnh vực quan tâm"))),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const FigmaHeroBanner(
-              badge: 'Bước 2 / 2',
-              title: 'Chọn lĩnh vực yêu thích',
-              subtitle: 'Chọn ít nhất 1 lĩnh vực để khởi tạo kho học liệu mẫu.',
+            FigmaHeroBanner(
+              badge: context.tr("Bước 2 / 2"),
+              title: context.tr("Chọn lĩnh vực yêu thích"),
+              subtitle: context.tr(
+                "Chọn ít nhất 1 lĩnh vực để khởi tạo kho học liệu mẫu.",
+              ),
               color: AppTheme.accentTeal,
               textColor: Colors.black,
             ),
@@ -239,12 +250,14 @@ class _OnboardingInterestsScreenState
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: FigmaSectionCard(
-                  badge: active ? 'Đã chọn' : 'Lĩnh vực',
+                  badge: active
+                      ? context.tr("Đã chọn")
+                      : context.tr("Lĩnh vực"),
                   badgeColor: active
                       ? AppTheme.accentTeal
                       : AppTheme.textSecondary,
-                  title: title,
-                  subtitle: t['sub']!,
+                  title: context.tr(title),
+                  subtitle: context.tr(t['sub']!),
                   borderColor: active
                       ? AppTheme.accentTeal
                       : AppTheme.borderDark,
@@ -268,7 +281,7 @@ class _OnboardingInterestsScreenState
             }),
             const Spacer(),
             FigmaPrimaryButton(
-              label: 'Hoàn tất thiết lập',
+              label: context.tr("Hoàn tất thiết lập"),
               color: AppTheme.accentTeal,
               textColor: Colors.black,
               onPressed: () async {
