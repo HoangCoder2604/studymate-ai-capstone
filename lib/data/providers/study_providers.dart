@@ -1,7 +1,12 @@
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:convert';
+import 'dart:io';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/models/study_models.dart';
@@ -418,8 +423,298 @@ final userProfileProvider =
       return notifier;
     });
 
-// Service tạo câu hỏi AI & Từ vựng
+class AiServiceException implements Exception {
+  const AiServiceException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+Uri? aiGatewayUri() {
+  const configured = String.fromEnvironment('AI_API_URL');
+  final uri = Uri.tryParse(configured);
+  if (uri == null ||
+      !uri.hasAuthority ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment) {
+    return null;
+  }
+  if (uri.scheme == 'https') return uri;
+  if (kDebugMode &&
+      uri.scheme == 'http' &&
+      const {'127.0.0.1', 'localhost', '10.0.2.2'}.contains(uri.host)) {
+    return uri;
+  }
+  return null;
+}
+
+final aiStudyServiceProvider = Provider<AiStudyService>((ref) {
+  final injectedAuth = ref.watch(firebaseAuthProvider);
+  final auth =
+      injectedAuth ?? (Firebase.apps.isNotEmpty ? FirebaseAuth.instance : null);
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return AiStudyService(
+    baseUrl: aiGatewayUri(),
+    getToken: auth == null ? null : () async => auth.currentUser?.getIdToken(),
+    client: client,
+  );
+});
+
+// Service tạo câu hỏi AI, Tóm tắt, Gia sư Chat & Từ vựng
 class AiStudyService {
+  AiStudyService({
+    required this.baseUrl,
+    required this.getToken,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
+
+  final Uri? baseUrl;
+  final Future<String?> Function()? getToken;
+  final http.Client _client;
+
+  Uri _endpoint(List<String> segments) {
+    final base = baseUrl;
+    if (base == null) {
+      throw const AiServiceException(
+        'Chưa cấu hình AI_API_URL. Hãy chạy ứng dụng với --dart-define-from-file=config/production.json hoặc --dart-define=AI_API_URL=...',
+      );
+    }
+    return base.replace(
+      pathSegments: [
+        ...base.pathSegments.where((segment) => segment.isNotEmpty),
+        ...segments,
+      ],
+    );
+  }
+
+  Future<Map<String, String>> _authHeaders({String? accept}) async {
+    final tokenLoader = getToken;
+    final token = tokenLoader == null ? null : await tokenLoader();
+    if (token == null || token.trim().isEmpty) {
+      throw const AiServiceException(
+        'Bạn cần đăng nhập tài khoản để sử dụng tính năng AI.',
+      );
+    }
+    return {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+      if (accept != null) 'Accept': accept,
+    };
+  }
+
+  String _mapHttpError(int statusCode, String body) {
+    String? detail;
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map && decoded['detail'] != null) {
+        detail = decoded['detail'].toString().trim();
+      }
+    } on FormatException {
+      // Ignore non-JSON error payloads.
+    }
+    return switch (statusCode) {
+      400 => detail?.isNotEmpty == true
+          ? detail!
+          : 'Dữ liệu gửi lên AI không hợp lệ.',
+      401 => 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      502 => detail?.isNotEmpty == true
+          ? detail!
+          : 'Máy chủ AI không nhận được phản hồi hợp lệ từ Gemini.',
+      503 => 'Dịch vụ AI chưa sẵn sàng hoặc đang khởi động. Hãy thử lại sau.',
+      504 => 'Gemini phản hồi quá thời gian chờ. Vui lòng thử lại.',
+      _ => detail?.isNotEmpty == true
+          ? detail!
+          : 'Lỗi kết nối máy chủ AI (HTTP $statusCode).',
+    };
+  }
+
+  Never _rethrowNetworkError(Object error) {
+    if (error is AiServiceException) throw error;
+    if (error is TimeoutException) {
+      throw const AiServiceException(
+        'Kết nối tới máy chủ AI quá thời gian chờ. Vui lòng thử lại.',
+      );
+    }
+    if (error is SocketException || error is http.ClientException) {
+      throw const AiServiceException(
+        'Không thể kết nối máy chủ AI. Hãy kiểm tra kết nối mạng.',
+      );
+    }
+    if (error is FormatException) {
+      throw AiServiceException(error.message);
+    }
+    throw const AiServiceException('Đã xảy ra lỗi khi giao tiếp với AI.');
+  }
+
+  Stream<AiQuizStreamEvent> streamGenerateQuiz(
+    NoteModel note,
+    int count,
+    DifficultyLevel difficulty,
+  ) async* {
+    // Preserve offline/widget-test mode when neither AI_API_URL nor Firebase is configured.
+    if (baseUrl == null && getToken == null) {
+      await for (final log in streamGenerateQuestions(note, count, difficulty)) {
+        yield AiQuizLogEvent(log);
+      }
+      yield AiQuizResultEvent(buildQuestionsFromNote(note, count));
+      return;
+    }
+
+    final url = _endpoint(const ['v1', 'ai', 'quiz', 'stream']);
+    final headers = await _authHeaders(accept: 'text/event-stream');
+    final request = http.Request('POST', url)
+      ..headers.addAll(headers)
+      ..body = jsonEncode({
+        'note_title': note.title,
+        'note_content': note.content,
+        if (note.keyTakeaway.trim().isNotEmpty)
+          'key_takeaway': note.keyTakeaway,
+        if (note.subjectName.trim().isNotEmpty)
+          'subject_name': note.subjectName,
+        'count': count,
+        'difficulty': difficulty.label,
+      });
+
+    try {
+      final response = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode != 200) {
+        final body = await response.stream
+            .bytesToString()
+            .timeout(const Duration(seconds: 10));
+        throw AiServiceException(_mapHttpError(response.statusCode, body));
+      }
+
+      var hasResult = false;
+      final lines = response.stream
+          .timeout(const Duration(seconds: 60))
+          .transform(utf8.decoder)
+          .transform(const LineSplitter());
+
+      await for (final rawLine in lines) {
+        final line = rawLine.trim();
+        if (line.isEmpty || line.startsWith(':') || !line.startsWith('data:')) {
+          continue;
+        }
+        final jsonText = line.substring(5).trim();
+        if (jsonText.isEmpty) continue;
+        final decoded = jsonDecode(jsonText);
+        if (decoded is! Map) continue;
+        final event = Map<String, dynamic>.from(decoded);
+        switch (event['type']) {
+          case 'log':
+            final msg = event['message']?.toString().trim() ?? '';
+            if (msg.isNotEmpty) yield AiQuizLogEvent(msg);
+          case 'result':
+            final rawQuestions = event['questions'];
+            if (rawQuestions is! List || rawQuestions.isEmpty) {
+              throw const AiServiceException(
+                'Máy chủ AI không trả về bộ câu hỏi hợp lệ.',
+              );
+            }
+            final questions = [
+              for (final item in rawQuestions)
+                QuestionModel.fromJson(Map<String, dynamic>.from(item as Map)),
+            ];
+            hasResult = true;
+            yield AiQuizResultEvent(questions);
+          case 'error':
+            final msg = event['message']?.toString().trim();
+            throw AiServiceException(
+              msg?.isNotEmpty == true ? msg! : 'AI không thể tạo câu hỏi.',
+            );
+        }
+      }
+
+      if (!hasResult) {
+        throw const AiServiceException(
+          'Luồng SSE kết thúc trước khi nhận được bộ câu hỏi.',
+        );
+      }
+    } catch (error) {
+      _rethrowNetworkError(error);
+    }
+  }
+
+  Future<AiSummaryResult> summarizeNote(NoteModel note) async {
+    if (baseUrl == null && getToken == null) {
+      return AiSummaryResult(
+        summary: 'Tóm tắt ngoại tuyến cho "${note.title}": ${note.keyTakeaway}',
+        bulletPoints: [
+          if (note.keyTakeaway.trim().isNotEmpty) note.keyTakeaway.trim(),
+          note.content.trim(),
+        ],
+      );
+    }
+
+    final url = _endpoint(const ['v1', 'ai', 'summary']);
+    final headers = await _authHeaders();
+    try {
+      final response = await _client
+          .post(
+            url,
+            headers: headers,
+            body: jsonEncode({
+              'note_title': note.title,
+              'note_content': note.content,
+            }),
+          )
+          .timeout(const Duration(seconds: 45));
+      if (response.statusCode != 200) {
+        throw AiServiceException(_mapHttpError(response.statusCode, response.body));
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map) {
+        throw const AiServiceException('Phản hồi tóm tắt không đúng định dạng.');
+      }
+      return AiSummaryResult.fromJson(Map<String, dynamic>.from(decoded));
+    } catch (error) {
+      _rethrowNetworkError(error);
+    }
+  }
+
+  Future<String> chatWithTutor({
+    required String message,
+    String? noteContext,
+    List<Map<String, String>> history = const [],
+  }) async {
+    if (baseUrl == null && getToken == null) {
+      return 'Chế độ ngoại tuyến: hãy cấu hình AI_API_URL và đăng nhập để trò chuyện với Gemini AI Tutor.';
+    }
+
+    final url = _endpoint(const ['v1', 'ai', 'chat']);
+    final headers = await _authHeaders();
+    try {
+      final response = await _client
+          .post(
+            url,
+            headers: headers,
+            body: jsonEncode({
+              'message': message,
+              if (noteContext != null && noteContext.trim().isNotEmpty)
+                'note_context': noteContext,
+              if (history.isNotEmpty) 'history': history,
+            }),
+          )
+          .timeout(const Duration(seconds: 45));
+      if (response.statusCode != 200) {
+        throw AiServiceException(_mapHttpError(response.statusCode, response.body));
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      final reply = decoded is Map ? decoded['reply']?.toString().trim() : null;
+      if (reply == null || reply.isEmpty) {
+        throw const AiServiceException('AI Tutor không trả về nội dung phản hồi.');
+      }
+      return reply;
+    } catch (error) {
+      _rethrowNetworkError(error);
+    }
+  }
+
   static Stream<String> streamGenerateQuestions(
     NoteModel note,
     int count,

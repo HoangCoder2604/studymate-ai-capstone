@@ -87,14 +87,7 @@ class StudyRepository {
             subjectId: Value(subjectId),
             difficulty: difficulty,
             questionsJson: jsonEncode([
-              for (final question in questions)
-                {
-                  'id': question.id,
-                  'text': question.questionText,
-                  'options': question.options,
-                  'correctIndex': question.correctIndex,
-                  'explanation': question.explanation,
-                },
+              for (final question in questions) question.toJson(),
             ]),
             createdAtMicros: DateTime.now().microsecondsSinceEpoch,
           ),
@@ -105,13 +98,7 @@ class StudyRepository {
   List<QuestionModel> _readQuestions(LocalQuiz quiz) {
     return [
       for (final json in (jsonDecode(quiz.questionsJson) as List))
-        QuestionModel(
-          id: json['id'] as String,
-          questionText: json['text'] as String,
-          options: List<String>.from(json['options'] as List),
-          correctIndex: json['correctIndex'] as int,
-          explanation: json['explanation'] as String,
-        ),
+        QuestionModel.fromJson(Map<String, dynamic>.from(json as Map)),
     ];
   }
 

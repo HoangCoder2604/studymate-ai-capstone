@@ -105,6 +105,81 @@ class QuestionModel {
     required this.correctIndex,
     required this.explanation,
   });
+
+  factory QuestionModel.fromJson(Map<String, dynamic> json) {
+    final rawOptions = json['options'];
+    final options = rawOptions is List
+        ? rawOptions.map((item) => item.toString()).toList()
+        : <String>[];
+    final id = json['id']?.toString() ?? '';
+    final text = (json['text'] ?? json['questionText'])?.toString() ?? '';
+    final explanation = json['explanation']?.toString() ?? '';
+    final rawIndex = json['correctIndex'];
+    final correctIndex = rawIndex is int
+        ? rawIndex
+        : int.tryParse(rawIndex?.toString() ?? '') ?? -1;
+    if (id.isEmpty ||
+        text.isEmpty ||
+        options.length < 2 ||
+        correctIndex < 0 ||
+        correctIndex >= options.length) {
+      throw const FormatException('Dữ liệu câu hỏi không hợp lệ.');
+    }
+    return QuestionModel(
+      id: id,
+      questionText: text,
+      options: options,
+      correctIndex: correctIndex,
+      explanation: explanation,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'text': questionText,
+    'options': options,
+    'correctIndex': correctIndex,
+    'explanation': explanation,
+  };
+}
+
+class AiSummaryResult {
+  final String summary;
+  final List<String> bulletPoints;
+
+  const AiSummaryResult({
+    required this.summary,
+    required this.bulletPoints,
+  });
+
+  factory AiSummaryResult.fromJson(Map<String, dynamic> json) {
+    final summary = json['summary']?.toString().trim() ?? '';
+    final rawBullets = json['bullet_points'];
+    final bulletPoints = rawBullets is List
+        ? rawBullets
+            .map((item) => item.toString().trim())
+            .where((item) => item.isNotEmpty)
+            .toList()
+        : <String>[];
+    if (summary.isEmpty) {
+      throw const FormatException('Dữ liệu tóm tắt từ AI không hợp lệ.');
+    }
+    return AiSummaryResult(summary: summary, bulletPoints: bulletPoints);
+  }
+}
+
+sealed class AiQuizStreamEvent {
+  const AiQuizStreamEvent();
+}
+
+class AiQuizLogEvent extends AiQuizStreamEvent {
+  final String message;
+  const AiQuizLogEvent(this.message);
+}
+
+class AiQuizResultEvent extends AiQuizStreamEvent {
+  final List<QuestionModel> questions;
+  const AiQuizResultEvent(this.questions);
 }
 
 class SavedQuiz {

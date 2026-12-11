@@ -1,51 +1,106 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/figma_scaffold.dart';
+import '../../data/providers/study_providers.dart';
+import '../../domain/models/study_models.dart';
 
 // Frame Figma: AI Tutor Chat
-class AiTutorChatScreen extends StatefulWidget {
+class AiTutorChatScreen extends ConsumerStatefulWidget {
   const AiTutorChatScreen({super.key});
 
   @override
-  State<AiTutorChatScreen> createState() => _AiTutorChatScreenState();
+  ConsumerState<AiTutorChatScreen> createState() => _AiTutorChatScreenState();
 }
 
-class _AiTutorChatScreenState extends State<AiTutorChatScreen> {
+class _AiTutorChatScreenState extends ConsumerState<AiTutorChatScreen> {
   final _msgCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
   final List<Map<String, String>> _messages = [
     {
       'role': 'ai',
-      'text': 'Xin chào Minh! Mình có thể giúp gì cho bài học Python hoặc Cấu trúc dữ liệu hôm nay?',
+      'text':
+          'Xin chào! Mình là Gia sư AI StudyMate. Bạn có thể chọn một ghi chú làm ngữ cảnh bên trên và đặt câu hỏi bất kỳ nhé.',
     },
   ];
+  String? _selectedNoteId;
+  bool _sending = false;
 
-  void _send([String? quickPrompt]) {
-    final text = (quickPrompt ?? _msgCtrl.text).trim();
-    if (text.isEmpty) return;
-    _msgCtrl.clear();
+  @override
+  void dispose() {
+    _msgCtrl.dispose();
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
 
-    setState(() {
-      _messages.add({'role': 'user', 'text': text});
-      _messages.add({
-        'role': 'ai',
-        'text': _generateReply(text),
-      });
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.animateTo(
+          _scrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
     });
   }
 
-  String _generateReply(String q) {
-    if (q.toLowerCase().contains('while') || q.toLowerCase().contains('vòng lặp')) {
-      return 'Vòng lặp `while` kiểm tra điều kiện trước mỗi lần chạy. Khi điều kiện là `False` hoặc gặp `break`, vòng lặp kết thúc.';
+  Future<void> _send([String? quickPrompt]) async {
+    final text = (quickPrompt ?? _msgCtrl.text).trim();
+    if (text.isEmpty || _sending) return;
+    _msgCtrl.clear();
+
+    final notes = ref.read(notesProvider);
+    final selectedNote = _selectedNoteId == null
+        ? null
+        : notes.where((n) => n.id == _selectedNoteId).firstOrNull;
+    final history = List<Map<String, String>>.from(_messages);
+
+    setState(() {
+      _sending = true;
+      _messages.add({'role': 'user', 'text': text});
+    });
+    _scrollToBottom();
+
+    try {
+      final contextText = selectedNote == null
+          ? null
+          : 'Tiêu đề: ${selectedNote.title}\n'
+                'Ý chính: ${selectedNote.keyTakeaway}\n'
+                'Nội dung: ${selectedNote.content}';
+      final reply = await ref
+          .read(aiStudyServiceProvider)
+          .chatWithTutor(
+            message: text,
+            noteContext: contextText,
+            history: history,
+          );
+      if (!mounted) return;
+      setState(() {
+        _messages.add({'role': 'ai', 'text': reply});
+      });
+      _scrollToBottom();
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is AiServiceException
+          ? error.message
+          : 'Không thể kết nối tới AI Tutor. Vui lòng thử lại.';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
-    if (q.toLowerCase().contains('list') || q.toLowerCase().contains('tuple')) {
-      return '`List` dùng ngoặc vuông `[]` (mutable - sửa được), còn `Tuple` dùng ngoặc tròn `()` (immutable - cố định).';
-    }
-    return 'Dựa trên ghi chú của bạn, khái niệm này giúp tối ưu hiệu năng và cấu trúc mã nguồn. Bạn có muốn xem phân tích chi tiết 3 bước không?';
   }
 
   @override
   Widget build(BuildContext context) {
+    final notes = ref.watch(notesProvider);
+    final selectedId = notes.any((n) => n.id == _selectedNoteId)
+        ? _selectedNoteId
+        : null;
+
     return FigmaScaffold(
       appBar: AppBar(
         title: const Text('AI Tutor Chat'),
@@ -58,24 +113,91 @@ class _AiTutorChatScreenState extends State<AiTutorChatScreen> {
       ),
       body: Column(
         children: [
+          if (notes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+              child: DropdownButtonFormField<String?>(
+                initialValue: selectedId,
+                dropdownColor: AppTheme.cardDark,
+                decoration: const InputDecoration(
+                  labelText: 'Ngữ cảnh ghi chú (tùy chọn)',
+                  isDense: true,
+                ),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('Không gắn ghi chú cụ thể'),
+                  ),
+                  ...notes.map(
+                    (n) => DropdownMenuItem<String?>(
+                      value: n.id,
+                      child: Text(
+                        n.title,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+                onChanged: _sending
+                    ? null
+                    : (v) => setState(() => _selectedNoteId = v),
+              ),
+            ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Row(
               children: [
-                _ChipBtn('Vòng lặp while hoạt động thế nào?',
-                    () => _send('Vòng lặp while hoạt động thế nào?')),
+                _ChipBtn(
+                  'Giải thích trọng tâm bài này',
+                  _sending ? null : () => _send('Giải thích trọng tâm bài này'),
+                ),
                 const SizedBox(width: 8),
-                _ChipBtn('So sánh List và Tuple',
-                    () => _send('So sánh List và Tuple')),
+                _ChipBtn(
+                  'Cho ví dụ minh họa dễ hiểu',
+                  _sending ? null : () => _send('Cho ví dụ minh họa dễ hiểu'),
+                ),
               ],
             ),
           ),
           Expanded(
             child: ListView.builder(
+              controller: _scrollCtrl,
               padding: const EdgeInsets.all(20),
-              itemCount: _messages.length,
+              itemCount: _messages.length + (_sending ? 1 : 0),
               itemBuilder: (context, idx) {
+                if (_sending && idx == _messages.length) {
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.cardDark,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppTheme.borderDark),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          SizedBox(width: 10),
+                          Text(
+                            'AI Tutor đang trả lời...',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
                 final m = _messages[idx];
                 final isUser = m['role'] == 'user';
                 return Align(
@@ -95,8 +217,10 @@ class _AiTutorChatScreenState extends State<AiTutorChatScreen> {
                           ? null
                           : Border.all(color: AppTheme.borderDark),
                     ),
-                    child: Text(m['text']!,
-                        style: const TextStyle(fontSize: 14, height: 1.4)),
+                    child: Text(
+                      m['text']!,
+                      style: const TextStyle(fontSize: 14, height: 1.4),
+                    ),
                   ),
                 );
               },
@@ -113,6 +237,7 @@ class _AiTutorChatScreenState extends State<AiTutorChatScreen> {
                 Expanded(
                   child: TextField(
                     controller: _msgCtrl,
+                    enabled: !_sending,
                     decoration:
                         const InputDecoration(hintText: 'Nhập câu hỏi cho AI...'),
                     onSubmitted: (_) => _send(),
@@ -120,7 +245,7 @@ class _AiTutorChatScreenState extends State<AiTutorChatScreen> {
                 ),
                 const SizedBox(width: 10),
                 IconButton.filled(
-                  onPressed: _send,
+                  onPressed: _sending ? null : _send,
                   style: IconButton.styleFrom(
                     backgroundColor: AppTheme.primaryPurple,
                     padding: const EdgeInsets.all(14),
@@ -138,7 +263,7 @@ class _AiTutorChatScreenState extends State<AiTutorChatScreen> {
 
 class _ChipBtn extends StatelessWidget {
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   const _ChipBtn(this.label, this.onTap);
 
   @override
@@ -202,43 +327,150 @@ class AiAnswerDetailScreen extends StatelessWidget {
 }
 
 // Frame Figma: AI Study Summary
-class AiSummaryScreen extends StatelessWidget {
+class AiSummaryScreen extends ConsumerStatefulWidget {
   const AiSummaryScreen({super.key});
 
   @override
+  ConsumerState<AiSummaryScreen> createState() => _AiSummaryScreenState();
+}
+
+class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
+  String? _selectedNoteId;
+  bool _loading = false;
+  AiSummaryResult? _result;
+  String? _summarizedNoteId;
+  String? _errorMessage;
+
+  NoteModel? _selectedNote(List<NoteModel> notes) =>
+      notes.where((note) => note.id == _selectedNoteId).firstOrNull ??
+      notes.firstOrNull;
+
+  Future<void> _summarize() async {
+    final note = _selectedNote(ref.read(notesProvider));
+    if (note == null || _loading) return;
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
+    try {
+      final result = await ref
+          .read(aiStudyServiceProvider)
+          .summarizeNote(note);
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        _summarizedNoteId = note.id;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is AiServiceException
+          ? error.message
+          : 'Không tóm tắt được ghi chú. Vui lòng thử lại.';
+      setState(() => _errorMessage = message);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final notes = ref.watch(notesProvider);
+    final selectedNote = _selectedNote(notes);
+    final result = _result;
+    final badgeColors = [
+      AppTheme.accentTeal,
+      AppTheme.accentBlue,
+      AppTheme.accentAmber,
+      AppTheme.primaryPurple,
+    ];
+
     return FigmaScaffold(
       appBar: AppBar(title: const Text('AI Study Summary')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           const FigmaHeroBanner(
-            badge: 'Tóm tắt tự động',
-            title: 'Tóm tắt chương học Python',
-            subtitle: 'Tổng hợp các ý cốt lõi giúp bạn ôn nhanh trước giờ kiểm tra.',
-          ),
-          const SizedBox(height: 12),
-          const FigmaSectionCard(
-            badge: 'Ý chính 01',
-            badgeColor: AppTheme.accentTeal,
-            title: 'Khái niệm cốt lõi',
+            badge: 'Gemini AI Summary',
+            title: 'Tóm tắt ghi chú thông minh',
             subtitle:
-                'Vòng lặp for và while điều khiển luồng lặp; break thoát vòng lặp, continue bỏ qua chu kỳ hiện tại.',
+                'Chọn ghi chú muốn ôn nhanh để AI tổng hợp ý chính cốt lõi.',
           ),
-          const SizedBox(height: 10),
-          const FigmaSectionCard(
-            badge: 'Ý chính 02',
-            badgeColor: AppTheme.accentBlue,
-            title: 'Điểm cần ghi nhớ',
-            subtitle:
-                'List có thể chỉnh sửa (mutable), Tuple bất biến (immutable) và tối ưu bộ nhớ.',
-          ),
-          const SizedBox(height: 20),
-          FigmaPrimaryButton(
-            label: 'Tạo bài trắc nghiệm từ tóm tắt',
-            icon: Icons.auto_awesome,
-            onPressed: () => context.push('/ai-generator'),
-          ),
+          const SizedBox(height: 16),
+          if (notes.isEmpty)
+            const FigmaSectionCard(
+              title: 'Chưa có ghi chú nào',
+              subtitle: 'Hãy tạo một ghi chú trước khi sử dụng AI Study Summary.',
+            )
+          else ...[
+            const Text(
+              'Chọn ghi chú cần tóm tắt',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: selectedNote?.id,
+              dropdownColor: AppTheme.cardDark,
+              items: notes
+                  .map(
+                    (n) => DropdownMenuItem(
+                      value: n.id,
+                      child: Text(n.title, overflow: TextOverflow.ellipsis),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _loading
+                  ? null
+                  : (v) => setState(() => _selectedNoteId = v),
+            ),
+            const SizedBox(height: 16),
+            FigmaPrimaryButton(
+              label: _loading ? 'AI đang tóm tắt...' : 'Tóm tắt bằng Gemini AI',
+              icon: Icons.summarize_rounded,
+              onPressed: _loading || selectedNote == null ? null : _summarize,
+            ),
+          ],
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 16),
+            FigmaSectionCard(
+              badge: 'Lỗi kết nối AI',
+              badgeColor: AppTheme.accentRose,
+              title: 'Không thể tóm tắt ghi chú',
+              subtitle: _errorMessage!,
+              borderColor: AppTheme.accentRose.withValues(alpha: 0.6),
+            ),
+          ],
+          if (result != null) ...[
+            const SizedBox(height: 18),
+            FigmaSectionCard(
+              badge: 'Tóm tắt tự động',
+              title: selectedNote?.id == _summarizedNoteId
+                  ? selectedNote!.title
+                  : 'Bản tóm tắt AI',
+              subtitle: result.summary,
+            ),
+            for (final (index, point) in result.bulletPoints.indexed) ...[
+              const SizedBox(height: 10),
+              FigmaSectionCard(
+                badge: 'Ý chính ${(index + 1).toString().padLeft(2, '0')}',
+                badgeColor: badgeColors[index % badgeColors.length],
+                title: 'Điểm cần ghi nhớ',
+                subtitle: point,
+              ),
+            ],
+            const SizedBox(height: 20),
+            FigmaPrimaryButton(
+              label: 'Tạo bài trắc nghiệm từ ghi chú này',
+              icon: Icons.auto_awesome,
+              onPressed: () => context.push(
+                selectedNote != null
+                    ? '/ai-generator?noteId=${selectedNote.id}'
+                    : '/ai-generator',
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -5,3 +5,5 @@ cloudinary==1.47.0
 google-auth[requests]==2.63.4
 Pillow==13.0.0
 python-dotenv==1.2.4
+google-genai==3.9.0
+pydantic==2.14.4
