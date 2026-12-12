@@ -132,7 +132,7 @@ class NotificationsScreen extends ConsumerWidget {
                     ? context.tr("{0} • Đã đọc", [context.tr(item.badge)])
                     : context.tr(item.badge),
                 badgeColor: item.isRead
-                    ? AppTheme.textSecondary
+                    ? AppTheme.textSecondaryOf(context)
                     : AppTheme.accentAmber,
                 title: context.tr(item.title),
                 subtitle: context.tr(item.subtitle),

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/figma_scaffold.dart';
+import '../../data/providers/study_providers.dart';
 import '../../data/repositories/study_repository.dart';
 import '../../domain/models/study_models.dart';
 
@@ -107,7 +108,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     setState(() => _paused = true);
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.cardDark,
+      backgroundColor: AppTheme.cardOf(context),
       isDismissible: false,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -119,7 +120,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
           children: [
             Text(
               context.tr("Tạm dừng bài trắc nghiệm"),
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
@@ -127,7 +128,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                 _answers.length,
                 widget.quiz.questions.length,
               ]),
-              style: const TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.textSecondaryOf(context)),
             ),
             const SizedBox(height: 20),
             FigmaPrimaryButton(
@@ -142,7 +143,8 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             const SizedBox(height: 10),
             FigmaPrimaryButton(
               label: context.tr("Thoát về trang chủ"),
-              color: AppTheme.bgDark,
+              color: AppTheme.bgOf(context),
+              textColor: AppTheme.textPrimaryOf(context),
               onPressed: () {
                 Navigator.pop(ctx);
                 context.go('/home');
@@ -152,6 +154,44 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _autoGenerateFlashcardsFromQuiz(
+    SavedQuiz quiz,
+    QuizResultModel result,
+  ) async {
+    final notifier = ref.read(flashcardsProvider.notifier);
+    final existingFronts = ref
+        .read(flashcardsProvider)
+        .map((c) => c.front.trim().toLowerCase())
+        .toSet();
+
+    final wrongQuestions = <QuestionModel>[];
+    for (int i = 0; i < quiz.questions.length; i++) {
+      final q = quiz.questions[i];
+      if (result.userAnswers[i] != q.correctIndex) {
+        wrongQuestions.add(q);
+      }
+    }
+    final targetQuestions =
+        wrongQuestions.isNotEmpty ? wrongQuestions : quiz.questions;
+
+    for (final q in targetQuestions) {
+      final front = q.questionText.trim();
+      if (front.isEmpty || existingFronts.contains(front.toLowerCase())) {
+        continue;
+      }
+      final correctOpt = (q.correctIndex >= 0 && q.correctIndex < q.options.length)
+          ? q.options[q.correctIndex]
+          : '';
+      final back = 'Đáp án đúng: $correctOpt';
+      final example = q.explanation.trim().isNotEmpty
+          ? 'Giải thích: ${q.explanation.trim()}'
+          : 'Ôn tập từ bài trắc nghiệm: ${quiz.title}';
+
+      await notifier.addFlashcard(quiz.title, front, back, example);
+      existingFronts.add(front.toLowerCase());
+    }
   }
 
   Future<void> _finish() async {
@@ -175,6 +215,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     );
     try {
       await ref.read(studyRepositoryProvider).saveAttempt(quiz.id, result);
+      await _autoGenerateFlashcardsFromQuiz(quiz, result);
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -222,7 +263,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 7,
-                backgroundColor: AppTheme.cardDark,
+                backgroundColor: AppTheme.cardOf(context),
                 color: AppTheme.accentAmber,
               ),
             ),
@@ -247,13 +288,13 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AppTheme.accentAmber.withOpacity(0.16)
-                          : AppTheme.cardDark,
+                          ? AppTheme.accentAmber.withValues(alpha: 0.16)
+                          : AppTheme.cardOf(context),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: isSelected
                             ? AppTheme.accentAmber
-                            : AppTheme.borderDark,
+                            : AppTheme.borderOf(context),
                       ),
                     ),
                     child: Row(
@@ -262,13 +303,15 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                           radius: 14,
                           backgroundColor: isSelected
                               ? AppTheme.accentAmber
-                              : AppTheme.cardElevated,
+                              : AppTheme.cardElevatedOf(context),
                           child: Text(
                             String.fromCharCode(65 + optIdx),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: isSelected ? Colors.black : Colors.white,
+                              color: isSelected
+                                  ? Colors.black
+                                  : AppTheme.textPrimaryOf(context),
                             ),
                           ),
                         ),
@@ -312,12 +355,69 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
 }
 
 // Frame Figma: Hoàn thành bài trắc nghiệm 🎉
-class QuizResultScreen extends StatelessWidget {
+class QuizResultScreen extends ConsumerStatefulWidget {
   final QuizResultModel result;
   const QuizResultScreen({super.key, required this.result});
 
   @override
+  ConsumerState<QuizResultScreen> createState() => _QuizResultScreenState();
+}
+
+class _QuizResultScreenState extends ConsumerState<QuizResultScreen> {
+  bool _preparingCards = false;
+
+  Future<void> _openAutoFlashcards() async {
+    if (_preparingCards) return;
+    setState(() => _preparingCards = true);
+    try {
+      final result = widget.result;
+      final notifier = ref.read(flashcardsProvider.notifier);
+      final existingFronts = ref
+          .read(flashcardsProvider)
+          .map((c) => c.front.trim().toLowerCase())
+          .toSet();
+
+      final wrongQuestions = <QuestionModel>[];
+      for (int i = 0; i < result.questions.length; i++) {
+        final q = result.questions[i];
+        if (result.userAnswers[i] != q.correctIndex) {
+          wrongQuestions.add(q);
+        }
+      }
+      final targetQuestions =
+          wrongQuestions.isNotEmpty ? wrongQuestions : result.questions;
+
+      for (final q in targetQuestions) {
+        final front = q.questionText.trim();
+        if (front.isEmpty || existingFronts.contains(front.toLowerCase())) {
+          continue;
+        }
+        final correctOpt =
+            (q.correctIndex >= 0 && q.correctIndex < q.options.length)
+                ? q.options[q.correctIndex]
+                : '';
+        final back = 'Đáp án đúng: $correctOpt';
+        final example = q.explanation.trim().isNotEmpty
+            ? 'Giải thích: ${q.explanation.trim()}'
+            : 'Ôn tập từ bài trắc nghiệm: ${result.quizTitle}';
+
+        await notifier.addFlashcard(result.quizTitle, front, back, example);
+        existingFronts.add(front.toLowerCase());
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _preparingCards = false);
+      }
+    }
+
+    if (!mounted) return;
+    final deckParam = Uri.encodeComponent(widget.result.quizTitle);
+    context.push('/flashcards?deck=$deckParam');
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final result = widget.result;
     final percent = ((result.score / result.totalQuestions) * 100).round();
 
     return FigmaScaffold(
@@ -326,7 +426,7 @@ class QuizResultScreen extends StatelessWidget {
         children: [
           Text(
             context.tr("Hoàn thành bài trắc nghiệm 🎉"),
-            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 16),
           FigmaHeroBanner(
@@ -337,14 +437,14 @@ class QuizResultScreen extends StatelessWidget {
               result.totalQuestions,
             ]),
             subtitle: context.tr(
-              "Thời gian hoàn thành: {0} giây • Đã lưu vào lịch sử học tập.",
+              "Thời gian hoàn thành: {0} giây • Đã tự động tạo thẻ ghi nhớ ôn tập.",
               [result.durationSeconds],
             ),
           ),
           const SizedBox(height: 18),
           Text(
             context.tr("Đáp án & Giải thích chi tiết"),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           ...List.generate(result.questions.length, (i) {
@@ -369,13 +469,16 @@ class QuizResultScreen extends StatelessWidget {
           }),
           const SizedBox(height: 16),
           FigmaPrimaryButton(
-            label: context.tr("Ôn tập Flashcard"),
-            onPressed: () => context.push('/flashcards'),
+            label: _preparingCards
+                ? context.tr("Đang chuẩn bị thẻ ôn tập…")
+                : context.tr("Ôn tập Flashcard"),
+            onPressed: _preparingCards ? null : _openAutoFlashcards,
           ),
           const SizedBox(height: 10),
           FigmaPrimaryButton(
             label: context.tr("Về trang chủ"),
-            color: AppTheme.cardDark,
+            color: AppTheme.cardOf(context),
+            textColor: AppTheme.textPrimaryOf(context),
             onPressed: () => context.go('/home'),
           ),
         ],

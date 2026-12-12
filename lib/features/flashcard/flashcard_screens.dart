@@ -9,11 +9,19 @@ import '../../data/providers/study_providers.dart';
 
 // Frame Figma: Chi tiết bộ thẻ ghi nhớ
 class FlashcardDeckScreen extends ConsumerWidget {
-  const FlashcardDeckScreen({super.key});
+  final String? deckFilter;
+  const FlashcardDeckScreen({super.key, this.deckFilter});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cards = ref.watch(flashcardsProvider);
+    final allCards = ref.watch(flashcardsProvider);
+    final filteredCards = (deckFilter == null || deckFilter!.trim().isEmpty)
+        ? allCards
+        : allCards.where((c) => c.deckName == deckFilter).toList();
+    final cards = filteredCards.isNotEmpty ? filteredCards : allCards;
+    final deckTitle = (deckFilter != null && filteredCards.isNotEmpty)
+        ? deckFilter!
+        : context.tr("Chủ đề tổng hợp");
 
     return FigmaScaffold(
       appBar: AppBar(title: Text(context.tr("Chi tiết bộ thẻ ghi nhớ"))),
@@ -22,7 +30,7 @@ class FlashcardDeckScreen extends ConsumerWidget {
         children: [
           FigmaHeroBanner(
             badge: 'Spaced Repetition',
-            title: context.tr("{0} thẻ • Chủ đề tổng hợp", [cards.length]),
+            title: '${cards.length} ${context.tr("thẻ")} • $deckTitle',
             subtitle: context.tr(
               "Ôn tập chủ động và đánh giá mức độ ghi nhớ từng thẻ.",
             ),
@@ -48,12 +56,17 @@ class FlashcardDeckScreen extends ConsumerWidget {
             textColor: Colors.black,
             onPressed: cards.isEmpty
                 ? null
-                : () => context.push('/flashcard-study'),
+                : () {
+                    final query = (deckFilter != null && filteredCards.isNotEmpty)
+                        ? '?deck=${Uri.encodeComponent(deckFilter!)}'
+                        : '';
+                    context.push('/flashcard-study$query');
+                  },
           ),
           const SizedBox(height: 10),
           FigmaPrimaryButton(
             label: context.tr("Tạo thẻ ghi nhớ mới"),
-            color: AppTheme.cardDark,
+            color: AppTheme.cardOf(context),
             icon: Icons.add,
             onPressed: () => context.push('/flashcard-create'),
           ),
@@ -65,9 +78,10 @@ class FlashcardDeckScreen extends ConsumerWidget {
 
 // Frame Figma: Thẻ ghi nhớ đang học + Đánh giá mức độ ghi nhớ (Quên / Khó / Tốt / Dễ)
 class FlashcardStudyScreen extends ConsumerStatefulWidget {
-  const FlashcardStudyScreen({super.key, this.cardId});
+  const FlashcardStudyScreen({super.key, this.cardId, this.deckFilter});
 
   final String? cardId;
+  final String? deckFilter;
 
   @override
   ConsumerState<FlashcardStudyScreen> createState() =>
@@ -117,9 +131,13 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
   @override
   Widget build(BuildContext context) {
     final allCards = ref.watch(flashcardsProvider);
-    final cards = widget.cardId == null
-        ? allCards
-        : allCards.where((card) => card.id == widget.cardId).toList();
+    final cards = widget.cardId != null
+        ? allCards.where((card) => card.id == widget.cardId).toList()
+        : (widget.deckFilter != null && widget.deckFilter!.trim().isNotEmpty)
+            ? allCards
+                .where((card) => card.deckName == widget.deckFilter)
+                .toList()
+            : allCards;
     if (_idx >= cards.length) {
       return FigmaScaffold(
         appBar: AppBar(title: Text(context.tr("Ôn thẻ ghi nhớ"))),
@@ -190,7 +208,7 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            if (showBack) ...[
+                            if (showBack && card.example.trim().isNotEmpty) ...[
                               const SizedBox(height: 12),
                               Text(
                                 card.example,
@@ -223,8 +241,8 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                 _saving
                     ? context.tr("Đang lưu mức độ ghi nhớ…")
                     : context.tr("Đánh giá mức độ ghi nhớ của bạn:"),
-                style: const TextStyle(
-                  color: AppTheme.textSecondary,
+                style: TextStyle(
+                  color: AppTheme.textSecondaryOf(context),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -292,7 +310,7 @@ class _RatingBtn extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 13),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.18),
+            color: color.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: color),
           ),
@@ -456,7 +474,7 @@ class _AcademicVocabScreenState extends State<AcademicVocabScreen> {
           ...List.generate(current.options.length, (i) {
             final isPicked = _selectedOption == i;
             final isRight = i == current.correctIndex;
-            Color border = AppTheme.borderDark;
+            Color border = AppTheme.borderOf(context);
             if (_selectedOption != null) {
               if (isRight) border = AppTheme.accentTeal;
               if (isPicked && !isRight) border = AppTheme.accentRose;
@@ -465,7 +483,7 @@ class _AcademicVocabScreenState extends State<AcademicVocabScreen> {
               padding: const EdgeInsets.only(bottom: 10),
               child: FigmaSectionCard(
                 badge: String.fromCharCode(65 + i),
-                badgeColor: border == AppTheme.borderDark
+                badgeColor: border == AppTheme.borderOf(context)
                     ? AppTheme.primaryPurple
                     : border,
                 title: current.options[i],

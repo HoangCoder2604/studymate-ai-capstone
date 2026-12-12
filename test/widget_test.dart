@@ -70,7 +70,7 @@ void main() {
         .subtitle;
 
     var database = await openApp();
-    await tapText('Thêm môn học / tạo ghi chú');
+    await tapText('Thêm môn học mới');
     await fillField('Tên môn học...', 'Vật lý offline');
     await fillField('Mô tả học phần...', 'Động lực học');
     await tapText('Lưu môn học');
@@ -83,7 +83,7 @@ void main() {
       'Nhập nội dung kiến thức bài học...',
       'Lực bằng khối lượng nhân gia tốc.',
     );
-    await tapText('Lưu ghi chú (Offline-First)');
+    await tapText('Lưu ghi chú');
     expect(cardSubtitle('Tỉ lệ trả lời đúng'), '1 ghi chú');
     await closeApp(database);
 
@@ -99,7 +99,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.edit_outlined));
     await tester.pumpAndSettle();
     await fillField('Ví dụ: Vòng lặp trong Python', 'Định luật II Newton');
-    await tapText('Lưu ghi chú (Offline-First)');
+    await tapText('Lưu ghi chú');
     await closeApp(database);
 
     database = await openApp();

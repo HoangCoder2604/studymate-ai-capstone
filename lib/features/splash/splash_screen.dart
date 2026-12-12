@@ -61,7 +61,7 @@ class _SplashScreenState extends State<SplashScreen>
                 SizedBox(height: 12),
                 Text(
                   context.tr("Người bạn đồng hành học tập thông minh"),
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+                  style: TextStyle(color: AppTheme.textSecondaryOf(context), fontSize: 14),
                 ),
               ],
             ),

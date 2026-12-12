@@ -71,7 +71,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 7,
-                backgroundColor: AppTheme.cardDark,
+                backgroundColor: AppTheme.cardOf(context),
                 color: AppTheme.accentAmber,
               ),
             ),
@@ -95,12 +95,12 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                     decoration: BoxDecoration(
                       color: isSelected
                           ? AppTheme.accentAmber.withOpacity(0.15)
-                          : AppTheme.cardDark,
+                          : AppTheme.cardOf(context),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: isSelected
                             ? AppTheme.accentAmber
-                            : AppTheme.borderDark,
+                            : AppTheme.borderOf(context),
                       ),
                     ),
                     child: Row(
@@ -109,13 +109,13 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                           radius: 14,
                           backgroundColor: isSelected
                               ? AppTheme.accentAmber
-                              : AppTheme.cardElevated,
+                              : AppTheme.cardElevatedOf(context),
                           child: Text(
                             String.fromCharCode(65 + optIdx),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: isSelected ? Colors.black : Colors.white,
+                              color: isSelected ? Colors.black : AppTheme.textPrimaryOf(context),
                             ),
                           ),
                         ),

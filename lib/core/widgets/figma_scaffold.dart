@@ -17,8 +17,9 @@ class FigmaScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppTheme.isDark(context);
     return Scaffold(
-      backgroundColor: AppTheme.bgDark,
+      backgroundColor: AppTheme.bgOf(context),
       appBar: appBar,
       floatingActionButton: floatingActionButton,
       body: Stack(
@@ -31,7 +32,7 @@ class FigmaScaffold extends StatelessWidget {
               height: 240,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: orbColor.withOpacity(0.15),
+                color: orbColor.withOpacity(isDark ? 0.15 : 0.10),
               ),
             ),
           ),
@@ -43,7 +44,7 @@ class FigmaScaffold extends StatelessWidget {
               height: 200,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppTheme.accentTeal.withOpacity(0.06),
+                color: AppTheme.accentTeal.withOpacity(isDark ? 0.06 : 0.08),
               ),
             ),
           ),
@@ -145,9 +146,9 @@ class FigmaSectionCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: backgroundColor ?? AppTheme.cardDark,
+          color: backgroundColor ?? AppTheme.cardOf(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: borderColor ?? AppTheme.borderDark),
+          border: Border.all(color: borderColor ?? AppTheme.borderOf(context)),
         ),
         child: Row(
           children: [
@@ -169,8 +170,8 @@ class FigmaSectionCard extends StatelessWidget {
                   ],
                   Text(
                     title,
-                    style: const TextStyle(
-                      color: AppTheme.textPrimary,
+                    style: TextStyle(
+                      color: AppTheme.textPrimaryOf(context),
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -178,8 +179,8 @@ class FigmaSectionCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
+                    style: TextStyle(
+                      color: AppTheme.textSecondaryOf(context),
                       fontSize: 12.8,
                       height: 1.35,
                     ),

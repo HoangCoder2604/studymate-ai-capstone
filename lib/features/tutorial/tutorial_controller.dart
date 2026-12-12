@@ -81,10 +81,10 @@ final tutorialStepsProvider = Provider<List<TutorialStepItem>>((ref) {
     ),
     TutorialStepItem(
       id: 'header',
-      badge: 'Tổng quan & Offline-First',
+      badge: 'Tổng quan & Học ngoại tuyến',
       title: 'Trạng thái học tập & đồng bộ',
       description:
-          'Tại đây bạn có thể tìm kiếm toàn cục, xem thông báo và theo dõi trạng thái đồng bộ dữ liệu lên Firestore. Mọi ghi chú vẫn hoạt động bình thường ngay cả khi mất mạng.',
+          'Tại đây bạn có thể tìm kiếm toàn cục, xem thông báo và theo dõi trạng thái đồng bộ dữ liệu lên đám mây. Mọi ghi chú vẫn hoạt động bình thường ngay cả khi mất mạng.',
       icon: Icons.cloud_done_rounded,
       accentColor: AppTheme.accentTeal,
       targetKey: keys.headerKey,
@@ -94,7 +94,7 @@ final tutorialStepsProvider = Provider<List<TutorialStepItem>>((ref) {
       badge: 'Thống kê thực tế',
       title: 'Điểm trung bình & chuỗi ngày học',
       description:
-          'Thẻ tiến độ tự động tổng hợp điểm trung bình, số bài quiz đã hoàn thành và chuỗi ngày học (streak) từ dữ liệu lưu trong SQLite trên thiết bị của bạn.',
+          'Thẻ tiến độ tự động tổng hợp điểm trung bình, số bài quiz đã hoàn thành và chuỗi ngày học (streak) từ dữ liệu lưu trên thiết bị của bạn.',
       icon: Icons.insights_rounded,
       accentColor: AppTheme.primaryPurple,
       targetKey: keys.progressCardKey,
@@ -144,7 +144,7 @@ final tutorialStepsProvider = Provider<List<TutorialStepItem>>((ref) {
       badge: 'Tab Cá nhân',
       title: 'Hồ sơ, đồng bộ & cài đặt',
       description:
-          'Cập nhật tên, mục tiêu học tập, bấm đồng bộ thủ công lên Firestore, chỉnh ngôn ngữ/nhắc học và xem lại hướng dẫn này bất cứ lúc nào.',
+          'Cập nhật tên, mục tiêu học tập, bấm đồng bộ thủ công lên đám mây, chỉnh ngôn ngữ/nhắc học và xem lại hướng dẫn này bất cứ lúc nào.',
       icon: Icons.person_rounded,
       accentColor: AppTheme.primaryPurple,
       targetKey: keys.navProfileKey,

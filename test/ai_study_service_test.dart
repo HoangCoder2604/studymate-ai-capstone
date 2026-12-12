@@ -356,7 +356,7 @@ void main() {
     expect(find.text(firstReply), findsNothing);
   });
 
-  testWidgets('AiGeneratorScreen hiển thị badge Gemini Streaming và lưu quiz từ SSE', (
+  testWidgets('AiGeneratorScreen hiển thị badge Gemini AI Studio và lưu quiz từ SSE', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(850, 1100));
@@ -414,7 +414,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('FASTAPI + GEMINI STREAMING'), findsOneWidget);
+    expect(find.text('GEMINI AI STUDIO'), findsOneWidget);
 
     final generateBtn = find.text('Tạo câu hỏi bằng AI');
     await tester.ensureVisible(generateBtn);

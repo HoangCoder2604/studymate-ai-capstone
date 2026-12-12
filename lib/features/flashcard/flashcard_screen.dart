@@ -110,7 +110,7 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen> {
                 Expanded(
                   child: FigmaPrimaryButton(
                     label: 'Thẻ trước',
-                    color: AppTheme.cardDark,
+                    color: AppTheme.cardOf(context),
                     onPressed: _idx > 0
                         ? () => setState(() {
                             _idx--;

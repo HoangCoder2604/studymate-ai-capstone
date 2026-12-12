@@ -59,8 +59,8 @@ class HomeScreen extends ConsumerWidget {
                         const SizedBox(height: 4),
                         Text(
                           context.tr("Mục tiêu: {0}", [profile.goal]),
-                          style: const TextStyle(
-                            color: AppTheme.textSecondary,
+                          style: TextStyle(
+                            color: AppTheme.textSecondaryOf(context),
                             fontSize: 12.5,
                           ),
                         ),
@@ -70,9 +70,9 @@ class HomeScreen extends ConsumerWidget {
                   IconButton(
                     onPressed: () => context.push('/global-search'),
                     style: IconButton.styleFrom(
-                      backgroundColor: AppTheme.cardDark,
+                      backgroundColor: AppTheme.cardOf(context),
                     ),
-                    icon: const Icon(Icons.search_rounded, color: Colors.white),
+                    icon: Icon(Icons.search_rounded, color: AppTheme.textPrimaryOf(context)),
                   ),
                   const SizedBox(width: 8),
                   Stack(
@@ -80,7 +80,7 @@ class HomeScreen extends ConsumerWidget {
                       IconButton(
                         onPressed: () => context.push('/notifications'),
                         style: IconButton.styleFrom(
-                          backgroundColor: AppTheme.cardDark,
+                          backgroundColor: AppTheme.cardOf(context),
                         ),
                         icon: const Icon(
                           Icons.notifications_none_rounded,
@@ -126,9 +126,9 @@ class HomeScreen extends ConsumerWidget {
             key: keys.progressCardKey,
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: AppTheme.cardDark,
+              color: AppTheme.cardOf(context),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.borderDark),
+              border: Border.all(color: AppTheme.borderOf(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,8 +138,8 @@ class HomeScreen extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         context.tr("Điểm trung bình thực tế"),
-                        style: const TextStyle(
-                          color: AppTheme.textSecondary,
+                        style: TextStyle(
+                          color: AppTheme.textSecondaryOf(context),
                           fontSize: 13,
                         ),
                       ),
@@ -166,7 +166,7 @@ class HomeScreen extends ConsumerWidget {
                   child: LinearProgressIndicator(
                     value: stats.accuracyRatio.clamp(0.0, 1.0),
                     minHeight: 8,
-                    backgroundColor: AppTheme.borderDark,
+                    backgroundColor: AppTheme.borderOf(context),
                     color: AppTheme.primaryPurple,
                   ),
                 ),
@@ -181,8 +181,8 @@ class HomeScreen extends ConsumerWidget {
                       stats.noteCount,
                     ],
                   ),
-                  style: const TextStyle(
-                    color: AppTheme.textSecondary,
+                  style: TextStyle(
+                    color: AppTheme.textSecondaryOf(context),
                     fontSize: 12,
                   ),
                 ),
@@ -316,7 +316,7 @@ class _SyncStatusChip extends StatelessWidget {
         ? (
             Icons.sync_rounded,
             AppTheme.accentBlue,
-            context.tr("Đang đồng bộ dữ liệu Firestore…"),
+            context.tr("Đang đồng bộ dữ liệu đám mây…"),
           )
         : pendingCount > 0
         ? (
@@ -335,7 +335,7 @@ class _SyncStatusChip extends StatelessWidget {
         : (
             Icons.cloud_done_outlined,
             AppTheme.accentTeal,
-            context.tr("Đã đồng bộ Firestore • Sẵn sàng học offline"),
+            context.tr("Đã đồng bộ đám mây • Sẵn sàng học ngoại tuyến"),
           );
 
     return InkWell(
@@ -392,9 +392,9 @@ class _MiniToolTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
-            color: AppTheme.cardDark,
+            color: AppTheme.cardOf(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.borderDark),
+            border: Border.all(color: AppTheme.borderOf(context)),
           ),
           child: Column(
             children: [

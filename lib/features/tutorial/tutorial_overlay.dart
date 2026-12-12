@@ -214,7 +214,7 @@ class _TutorialTooltipCard extends ConsumerWidget {
       key: const Key('tutorial_tooltip_card'),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppTheme.cardDark,
+        color: AppTheme.cardOf(context),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: step.accentColor.withValues(alpha: 0.75),
@@ -264,8 +264,8 @@ class _TutorialTooltipCard extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       context.tr(step.title),
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: AppTheme.textPrimaryOf(context),
                         fontSize: 16.5,
                         fontWeight: FontWeight.w800,
                       ),
@@ -276,7 +276,7 @@ class _TutorialTooltipCard extends ConsumerWidget {
               TextButton(
                 onPressed: controller.skip,
                 style: TextButton.styleFrom(
-                  foregroundColor: AppTheme.textSecondary,
+                  foregroundColor: AppTheme.textSecondaryOf(context),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   minimumSize: const Size(0, 32),
                 ),
@@ -290,8 +290,8 @@ class _TutorialTooltipCard extends ConsumerWidget {
           const SizedBox(height: 12),
           Text(
             context.tr(step.description),
-            style: const TextStyle(
-              color: Color(0xFFD6DCE8),
+            style: TextStyle(
+              color: AppTheme.textSecondaryOf(context),
               fontSize: 13.5,
               height: 1.45,
             ),
@@ -313,7 +313,7 @@ class _TutorialTooltipCard extends ConsumerWidget {
                     width: active ? 18 : 6,
                     height: 6,
                     decoration: BoxDecoration(
-                      color: active ? step.accentColor : AppTheme.borderDark,
+                      color: active ? step.accentColor : AppTheme.borderOf(context),
                       borderRadius: BorderRadius.circular(999),
                     ),
                   );
@@ -323,7 +323,7 @@ class _TutorialTooltipCard extends ConsumerWidget {
                 TextButton(
                   onPressed: controller.previousStep,
                   style: TextButton.styleFrom(
-                    foregroundColor: AppTheme.textSecondary,
+                    foregroundColor: AppTheme.textSecondaryOf(context),
                   ),
                   child: Text(context.tr("Quay lại")),
                 ),

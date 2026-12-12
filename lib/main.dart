@@ -97,7 +97,7 @@ class _FirebaseSessions extends StatefulWidget {
 }
 
 class _FirebaseSessionsState extends State<_FirebaseSessions> {
-  late final _sessions = widget.auth.authStateChanges().map((user) {
+  late final _sessions = widget.auth.userChanges().map((user) {
     if (user != null) _legacy = false;
     return user;
   });
@@ -252,7 +252,9 @@ class _AccountViewState extends State<_AccountView> {
               supportedLocales: studySupportedLocales,
               localizationsDelegates: studyLocalizationDelegates,
               debugShowCheckedModeBanner: false,
-              theme: AppTheme.darkTheme,
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              themeMode: savedStudyThemeMode(widget.preferences),
               routerConfig: _router,
             )
           : StudyMateApp(router: _router),
@@ -269,6 +271,9 @@ class StudyMateApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = studyLocale(
       ref.watch(userProfileProvider.select((profile) => profile.language)),
+    );
+    final themeMode = ref.watch(
+      userProfileProvider.select((profile) => profile.themeMode),
     );
     ref.watch(firestoreSyncProvider);
     ref.watch(noteImageSyncProvider);
@@ -300,7 +305,9 @@ class StudyMateApp extends ConsumerWidget {
         supportedLocales: studySupportedLocales,
         localizationsDelegates: studyLocalizationDelegates,
         debugShowCheckedModeBanner: false,
-        theme: ThemeData.dark(),
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: themeMode,
         home: Scaffold(
           body: Builder(
             builder: (context) => Center(
@@ -331,7 +338,9 @@ class StudyMateApp extends ConsumerWidget {
       supportedLocales: studySupportedLocales,
       localizationsDelegates: studyLocalizationDelegates,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: themeMode,
       routerConfig: router ?? appRouter,
     );
   }

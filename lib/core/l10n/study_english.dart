@@ -39,13 +39,13 @@ const studyEnglish = <String, String>{
       "Review flashcards and summarize study notes.",
   "Tạo bài trắc nghiệm AI": "Generate an AI quiz",
   "Chế độ lưu ngoại tuyến trên thiết bị": "Offline storage on this device",
-  "Đang đồng bộ dữ liệu Firestore…": "Syncing with Firestore…",
+  "Đang đồng bộ dữ liệu đám mây…": "Syncing with the cloud…",
   "{0} mục đang chờ đồng bộ • Chạm để thử lại":
       "Items waiting to sync: {0} • Tap to retry",
   "Đang ngoại tuyến • Dữ liệu được lưu an toàn trên máy":
       "Offline • Your data is saved on this device",
-  "Đã đồng bộ Firestore • Sẵn sàng học offline":
-      "Synced with Firestore • Ready to study offline",
+  "Đã đồng bộ đám mây • Sẵn sàng học ngoại tuyến":
+      "Synced with the cloud • Ready to study offline",
   "Môn học của tôi": "My subjects",
   "Quản lý tài liệu học tập theo từng học phần":
       "Organize study materials by subject.",
@@ -89,11 +89,11 @@ const studyEnglish = <String, String>{
   "Điểm số: {0}/{1} • {2}s": "Score: {0}/{1} • {2}s",
   "Không lưu được cài đặt. Hãy thử lại.": "Could not save settings. Try again.",
   "Dữ liệu cục bộ trên thiết bị.": "Your data is stored on this device.",
-  "Đang đồng bộ dữ liệu với Firestore…": "Syncing with Firestore…",
+  "Đang đồng bộ dữ liệu với đám mây…": "Syncing with the cloud…",
   "Đang kiểm tra hàng đợi đồng bộ…": "Checking the sync queue…",
   "Đã đồng bộ toàn bộ thay đổi của tài khoản này.":
       "All changes for this account have synced.",
-  "{0} thay đổi chờ gửi Firestore": "Changes waiting to sync: {0}",
+  "{0} thay đổi chờ đồng bộ": "Changes waiting to sync: {0}",
   "{0} ảnh chờ tải lên": "Images waiting to upload: {0}",
   "Lần cuối: {0}:{1}": "Last sync: {0}:{1}",
   "Hồ sơ cá nhân": "Your profile",
@@ -101,7 +101,7 @@ const studyEnglish = <String, String>{
   "{0} • Mục tiêu: {1}": "{0} • Goal: {1}",
   "Chỉnh sửa hồ sơ": "Edit profile",
   "Lưu trên thiết bị": "On this device",
-  "Đồng bộ Firestore": "Firestore sync",
+  "Đồng bộ đám mây": "Cloud sync",
   "Dữ liệu học tập ngoại tuyến": "Offline study data",
   "Đồng bộ ngay": "Sync now",
   "Đang đồng bộ dữ liệu lên đám mây…": "Syncing data to the cloud…",
@@ -109,7 +109,7 @@ const studyEnglish = <String, String>{
   "Xem lại hướng dẫn sử dụng": "Replay the walkthrough",
   "Mở lại phần highlight giới thiệu từng tính năng của StudyMate AI":
       "See how to use the main features in StudyMate AI.",
-  "Giao diện & Ngôn ngữ": "Appearance & language",
+  "Tùy chọn & Ngôn ngữ": "Preferences & language",
   "Ngôn ngữ ứng dụng": "App language",
   "Nhắc nhở học tập hằng ngày": "Daily study reminders",
   "Thông báo lúc 20:00 mỗi tối": "Notify me at 8:00 PM every evening.",
@@ -186,7 +186,7 @@ const studyEnglish = <String, String>{
   "Tạm dừng": "Pause",
   "Bắt đầu phiên": "Start session",
   "Thư viện ghi chú": "Note library",
-  "Kho lưu trữ Offline-First": "Offline-first storage",
+  "Kho lưu trữ ngoại tuyến": "Offline storage",
   "Ghi chú của bạn": "Your notes",
   "Ghi chú được lưu trên thiết bị và có thể mở khi mất mạng.":
       "Your notes are saved on this device and available offline.",
@@ -220,7 +220,7 @@ const studyEnglish = <String, String>{
   "Nhập nội dung kiến thức bài học...": "Enter your study notes…",
   "Đính kèm ảnh": "Attach image",
   "Đang lưu ghi chú…": "Saving note…",
-  "Lưu ghi chú (Offline-First)": "Save note",
+  "Lưu ghi chú": "Save note",
   "Ảnh đính kèm": "Attached image",
   "Chờ tải ảnh": "Waiting to download",
   "Đã lưu trên máy": "Saved on device",
@@ -234,8 +234,8 @@ const studyEnglish = <String, String>{
       "After syncing, the original note will use your selected version. The conflicting copy will be removed across your devices.",
   "Xác nhận giữ bản": "Keep this version",
   "So sánh hai bản ghi chú": "Compare note versions",
-  "Đang chờ đồng bộ. App sẽ giữ cả hai bản cho đến khi Firestore xác nhận.":
-      "Waiting to sync. Both versions will be kept until Firestore confirms the change.",
+  "Đang chờ đồng bộ. Ứng dụng sẽ giữ cả hai bản cho đến khi máy chủ xác nhận.":
+      "Waiting to sync. Both versions will be kept until the server confirms the change.",
   "Có thay đổi mới trên thiết bị khác. Hãy so sánh lại hai bản trước khi chọn.":
       "Another device made changes. Compare both versions again before choosing.",
   "Bản xung đột đã được xử lý hoặc đã bị xóa.":
@@ -243,8 +243,8 @@ const studyEnglish = <String, String>{
   "Ghi chú gốc hiện không có trên thiết bị.":
       "The original note is unavailable on this device.",
   "Mở ghi chú kết quả": "Open the resolved note",
-  "Đã lưu lên Firestore. Đang cập nhật ghi chú trên thiết bị…":
-      "Saved to Firestore. Updating the note on this device…",
+  "Đã lưu lên đám mây. Đang cập nhật ghi chú trên thiết bị…":
+      "Saved to the cloud. Updating the note on this device…",
   "Bản gốc": "Original version",
   "Giữ bản gốc": "Keep original",
   "Giữ bản xung đột": "Keep conflicting version",
@@ -273,7 +273,7 @@ const studyEnglish = <String, String>{
   "Không nhận được câu hỏi nào từ máy chủ AI.":
       "The AI server did not return any questions.",
   "Không tạo và lưu được bộ câu hỏi.": "Could not generate and save the quiz.",
-  "STREAMING SSE ĐANG XỬ LÝ...": "GENERATING YOUR QUIZ…",
+  "AI ĐANG XỬ LÝ TỪNG BƯỚC...": "GENERATING YOUR QUIZ…",
   "Chi tiết giải đáp": "Answer details",
   "Ngữ cảnh ghi chú (tùy chọn)": "Source note (optional)",
   "Không gắn ghi chú cụ thể": "No source note",
@@ -484,13 +484,13 @@ const studyEnglish = <String, String>{
   "Trước khi bắt đầu học, hãy cùng điểm qua các khu vực chính của ứng dụng: quản lý môn học ngoại tuyến, tạo quiz AI, thẻ ghi nhớ và đồng bộ đám mây.":
       "Take a quick look at subjects, AI quizzes, flashcards and cloud sync.",
   "Bắt đầu hướng dẫn": "Start walkthrough",
-  "Tổng quan & Offline-First": "Overview & offline study",
+  "Tổng quan & Học ngoại tuyến": "Overview & offline study",
   "Trạng thái học tập & đồng bộ": "Study and sync status",
-  "Tại đây bạn có thể tìm kiếm toàn cục, xem thông báo và theo dõi trạng thái đồng bộ dữ liệu lên Firestore. Mọi ghi chú vẫn hoạt động bình thường ngay cả khi mất mạng.":
-      "Search the app, view notifications and check your Firestore sync status. Your notes are available offline.",
+  "Tại đây bạn có thể tìm kiếm toàn cục, xem thông báo và theo dõi trạng thái đồng bộ dữ liệu lên đám mây. Mọi ghi chú vẫn hoạt động bình thường ngay cả khi mất mạng.":
+      "Search the app, view notifications and check your cloud sync status. Your notes are available offline.",
   "Thống kê thực tế": "Your study statistics",
   "Điểm trung bình & chuỗi ngày học": "Average scores & study streak",
-  "Thẻ tiến độ tự động tổng hợp điểm trung bình, số bài quiz đã hoàn thành và chuỗi ngày học (streak) từ dữ liệu lưu trong SQLite trên thiết bị của bạn.":
+  "Thẻ tiến độ tự động tổng hợp điểm trung bình, số bài quiz đã hoàn thành và chuỗi ngày học (streak) từ dữ liệu lưu trên thiết bị của bạn.":
       "See your average score, quiz count and study streak based on the data saved on this device.",
   "Công cụ AI & Tập trung": "AI & focus tools",
   "4 công cụ học tập nhanh": "Four quick study tools",
@@ -510,7 +510,7 @@ const studyEnglish = <String, String>{
       "Take saved quizzes offline, review past results and track the correct answer rate for each subject.",
   "Tab Cá nhân": "Profile tab",
   "Hồ sơ, đồng bộ & cài đặt": "Profile, sync and settings",
-  "Cập nhật tên, mục tiêu học tập, bấm đồng bộ thủ công lên Firestore, chỉnh ngôn ngữ/nhắc học và xem lại hướng dẫn này bất cứ lúc nào.":
+  "Cập nhật tên, mục tiêu học tập, bấm đồng bộ thủ công lên đám mây, chỉnh ngôn ngữ/nhắc học và xem lại hướng dẫn này bất cứ lúc nào.":
       "Edit your profile and learning goal, sync your data, change your language or reminders, and replay the walkthrough.",
   "Bắt đầu sử dụng app": "Start using StudyMate",
   "Bước {0} / {1} • {2}": "Step {0} of {1} • {2}",
@@ -564,4 +564,9 @@ const studyEnglish = <String, String>{
       "The summary response could not be read.",
   "AI Tutor không trả về nội dung phản hồi.":
       "The AI Tutor did not return a reply.",
+  "Chế độ giao diện": "Appearance",
+  "Sáng": "Light",
+  "Tối": "Dark",
+  "Hệ thống": "System",
+  "Không lưu được chế độ giao diện.": "Could not save the theme preference.",
 };

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -306,6 +307,23 @@ String? savedStudyLanguage(SharedPreferences? preferences) =>
     preferences?.getString(_languageKey);
 const _dailyReminderKey = 'study.dailyReminder';
 const _interestsKey = 'study.interests';
+const _themeModeKey = 'study.themeMode';
+
+ThemeMode savedStudyThemeMode(SharedPreferences? preferences) {
+  return switch (preferences?.getString(_themeModeKey)) {
+    'light' => ThemeMode.light,
+    'system' => ThemeMode.system,
+    _ => ThemeMode.dark,
+  };
+}
+
+String _encodeThemeMode(ThemeMode mode) {
+  return switch (mode) {
+    ThemeMode.light => 'light',
+    ThemeMode.system => 'system',
+    ThemeMode.dark => 'dark',
+  };
+}
 
 class UserProfileState {
   final String name;
@@ -314,14 +332,16 @@ class UserProfileState {
   final List<String> interests;
   final String language;
   final bool dailyReminder;
+  final ThemeMode themeMode;
 
   UserProfileState({
-    this.name = 'Nguyễn Văn Minh',
+    this.name = 'Học viên StudyMate',
     this.email = 'student@studymate.ai',
     this.goal = 'Ôn thi & Nâng cao GPA',
     this.interests = const ['Lập trình & AI', 'Toán & Logic'],
     this.language = 'Tiếng Việt',
     this.dailyReminder = true,
+    this.themeMode = ThemeMode.dark,
   });
 
   UserProfileState copyWith({
@@ -331,6 +351,7 @@ class UserProfileState {
     List<String>? interests,
     String? language,
     bool? dailyReminder,
+    ThemeMode? themeMode,
   }) {
     return UserProfileState(
       name: name ?? this.name,
@@ -339,6 +360,7 @@ class UserProfileState {
       interests: interests ?? this.interests,
       language: language ?? this.language,
       dailyReminder: dailyReminder ?? this.dailyReminder,
+      themeMode: themeMode ?? this.themeMode,
     );
   }
 }
@@ -347,16 +369,25 @@ class UserProfileNotifier extends StateNotifier<UserProfileState> {
   UserProfileNotifier(
     this._repository,
     this._preferences,
-    UserProfileState initial,
-  ) : super(initial);
+    UserProfileState initial, {
+    this.fallbackDisplayName,
+  }) : super(initial);
 
   final StudyRepository _repository;
   final SharedPreferences? _preferences;
+  final String? fallbackDisplayName;
 
   void applyStoredProfile(({String? name, String? goal}) profile) {
     final defaults = UserProfileState();
+    final resolvedName =
+        (profile.name != null && profile.name!.trim().isNotEmpty)
+            ? profile.name!.trim()
+            : (fallbackDisplayName != null &&
+                    fallbackDisplayName!.trim().isNotEmpty)
+                ? fallbackDisplayName!.trim()
+                : defaults.name;
     state = state.copyWith(
-      name: profile.name ?? defaults.name,
+      name: resolvedName,
       goal: profile.goal ?? defaults.goal,
     );
   }
@@ -391,6 +422,15 @@ class UserProfileNotifier extends StateNotifier<UserProfileState> {
     }
     if (mounted) state = state.copyWith(dailyReminder: enabled);
   }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (_preferences != null &&
+        await _preferences.setString(_themeModeKey, _encodeThemeMode(mode)) !=
+            true) {
+      throw StateError('Không lưu được chế độ giao diện.');
+    }
+    if (mounted) state = state.copyWith(themeMode: mode);
+  }
 }
 
 final localProfileProvider = StreamProvider<({String? name, String? goal})>((
@@ -405,25 +445,37 @@ final userProfileProvider =
       final preferences = ref.watch(studyPreferencesProvider);
       final displayName = ref.watch(accountDisplayNameProvider)?.trim();
       final savedInterests = preferences?.getStringList(_interestsKey);
+      final initialName =
+          (profile?.name != null && profile!.name!.trim().isNotEmpty)
+              ? profile.name!.trim()
+              : (displayName != null && displayName.isNotEmpty)
+                  ? displayName
+                  : null;
+      final repository = ref.watch(studyRepositoryProvider);
       final notifier = UserProfileNotifier(
-        ref.watch(studyRepositoryProvider),
+        repository,
         preferences,
         UserProfileState().copyWith(
           email: ref.watch(accountEmailProvider),
-          name:
-              profile?.name ??
-              (displayName?.isNotEmpty == true ? displayName : null),
+          name: initialName,
           goal: profile?.goal,
           interests: savedInterests != null && savedInterests.isNotEmpty
               ? savedInterests
               : null,
           language: savedStudyLanguage(preferences),
           dailyReminder: preferences?.getBool(_dailyReminderKey),
+          themeMode: savedStudyThemeMode(preferences),
         ),
+        fallbackDisplayName: displayName,
       );
+      if ((profile?.name == null || profile!.name!.trim().isEmpty) &&
+          displayName != null &&
+          displayName.isNotEmpty) {
+        repository.saveProfile(name: displayName);
+      }
       ref.listen(localProfileProvider, (_, current) {
-        final profile = current.valueOrNull;
-        if (profile != null) notifier.applyStoredProfile(profile);
+        final stored = current.valueOrNull;
+        if (stored != null) notifier.applyStoredProfile(stored);
       });
       return notifier;
     });

@@ -59,6 +59,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         final displayName = _name.text.trim();
         if (displayName.isNotEmpty) {
           await credential.user?.updateDisplayName(displayName);
+          await credential.user?.reload();
         }
       } else {
         await auth.signInWithEmailAndPassword(

@@ -33,7 +33,7 @@ class ProfileScreen extends ConsumerWidget {
   void _showEditProfileSheet(BuildContext context, UserProfileState profile) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppTheme.cardDark,
+      backgroundColor: AppTheme.cardOf(context),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -59,7 +59,7 @@ class ProfileScreen extends ConsumerWidget {
     String syncSubtitle() {
       if (sync == null) return context.tr("Dữ liệu cục bộ trên thiết bị.");
       if (syncState?.isSyncing == true) {
-        return context.tr("Đang đồng bộ dữ liệu với Firestore…");
+        return context.tr("Đang đồng bộ dữ liệu với đám mây…");
       }
       final parts = <String>[];
       if (pending == null) {
@@ -67,10 +67,12 @@ class ProfileScreen extends ConsumerWidget {
       } else if (pending == 0 && pendingImages == 0) {
         parts.add(context.tr("Đã đồng bộ toàn bộ thay đổi của tài khoản này."));
       } else {
-        if (pending > 0)
-          parts.add(context.tr("{0} thay đổi chờ gửi Firestore", [pending]));
-        if (pendingImages > 0)
+        if (pending > 0) {
+          parts.add(context.tr("{0} thay đổi chờ đồng bộ", [pending]));
+        }
+        if (pendingImages > 0) {
           parts.add(context.tr("{0} ảnh chờ tải lên", [pendingImages]));
+        }
       }
       final last = syncState?.lastSyncedAt;
       if (last != null) {
@@ -81,13 +83,31 @@ class ProfileScreen extends ConsumerWidget {
       return parts.join(' • ');
     }
 
+    final themeOptions = [
+      (
+        mode: ThemeMode.light,
+        label: context.tr("Sáng"),
+        icon: Icons.light_mode_rounded,
+      ),
+      (
+        mode: ThemeMode.dark,
+        label: context.tr("Tối"),
+        icon: Icons.dark_mode_rounded,
+      ),
+      (
+        mode: ThemeMode.system,
+        label: context.tr("Hệ thống"),
+        icon: Icons.brightness_auto_rounded,
+      ),
+    ];
+
     return FigmaScaffold(
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Text(
             context.tr("Hồ sơ cá nhân"),
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 16),
           FigmaSectionCard(
@@ -110,7 +130,7 @@ class ProfileScreen extends ConsumerWidget {
           FigmaSectionCard(
             badge: sync == null
                 ? context.tr("Lưu trên thiết bị")
-                : context.tr("Đồng bộ Firestore"),
+                : context.tr("Đồng bộ đám mây"),
             badgeColor: AppTheme.accentTeal,
             title: context.tr("Dữ liệu học tập ngoại tuyến"),
             subtitle: syncSubtitle(),
@@ -160,23 +180,94 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 20),
           Text(
-            context.tr("Giao diện & Ngôn ngữ"),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            context.tr("Tùy chọn & Ngôn ngữ"),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppTheme.cardDark,
+              color: AppTheme.cardOf(context),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.borderDark),
+              border: Border.all(color: AppTheme.borderOf(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
+                  context.tr("Chế độ giao diện"),
+                  style: TextStyle(
+                    color: AppTheme.textSecondaryOf(context),
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: themeOptions.map((item) {
+                    final active = profile.themeMode == item.mode;
+                    return ChoiceChip(
+                      showCheckmark: false,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            item.icon,
+                            size: 16,
+                            color: active
+                                ? Colors.white
+                                : AppTheme.textSecondaryOf(context),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            item.label,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: active
+                                  ? Colors.white
+                                  : AppTheme.textPrimaryOf(context),
+                              fontWeight: active
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                      selected: active,
+                      selectedColor: AppTheme.primaryPurple,
+                      backgroundColor: AppTheme.bgOf(context),
+                      side: BorderSide(
+                        color: active
+                            ? AppTheme.primaryPurple
+                            : AppTheme.borderOf(context),
+                      ),
+                      onSelected: (selected) {
+                        if (selected) {
+                          _savePreference(
+                            context,
+                            () => ref
+                                .read(userProfileProvider.notifier)
+                                .setThemeMode(item.mode),
+                          );
+                        }
+                      },
+                    );
+                  }).toList(),
+                ),
+                Divider(height: 24, color: AppTheme.borderOf(context)),
+                Text(
                   context.tr("Ngôn ngữ ứng dụng"),
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                  style: TextStyle(
+                    color: AppTheme.textSecondaryOf(context),
+                    fontSize: 13,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -186,10 +277,28 @@ class ProfileScreen extends ConsumerWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: ChoiceChip(
-                          label: Center(child: Text(lang)),
+                          label: Center(
+                            child: Text(
+                              lang,
+                              style: TextStyle(
+                                color: active
+                                    ? Colors.white
+                                    : AppTheme.textPrimaryOf(context),
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          checkmarkColor: Colors.white,
                           selected: active,
                           selectedColor: AppTheme.primaryPurple,
-                          backgroundColor: AppTheme.bgDark,
+                          backgroundColor: AppTheme.bgOf(context),
+                          side: BorderSide(
+                            color: active
+                                ? AppTheme.primaryPurple
+                                : AppTheme.borderOf(context),
+                          ),
                           onSelected: (selected) {
                             if (selected) {
                               _savePreference(
@@ -205,14 +314,14 @@ class ProfileScreen extends ConsumerWidget {
                     );
                   }).toList(),
                 ),
-                const Divider(height: 24, color: AppTheme.borderDark),
+                Divider(height: 24, color: AppTheme.borderOf(context)),
                 Material(
                   type: MaterialType.transparency,
                   child: SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
                       context.tr("Nhắc nhở học tập hằng ngày"),
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                       ),
@@ -221,7 +330,7 @@ class ProfileScreen extends ConsumerWidget {
                       context.tr("Thông báo lúc 20:00 mỗi tối"),
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.textSecondaryOf(context),
                       ),
                     ),
                     value: profile.dailyReminder,
@@ -240,7 +349,8 @@ class ProfileScreen extends ConsumerWidget {
           const SizedBox(height: 24),
           FigmaPrimaryButton(
             label: context.tr("Đăng xuất"),
-            color: AppTheme.cardDark,
+            color: AppTheme.cardOf(context),
+            textColor: AppTheme.textPrimaryOf(context),
             onPressed: () async {
               if (leaveAccount == null) {
                 context.go('/login');
@@ -327,7 +437,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
         children: [
           Text(
             context.tr("Chỉnh sửa hồ sơ"),
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 14),
           TextField(

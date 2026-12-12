@@ -55,7 +55,7 @@ class QuizResultScreen extends StatelessWidget {
           const SizedBox(height: 10),
           FigmaPrimaryButton(
             label: 'Về trang chủ',
-            color: AppTheme.cardDark,
+            color: AppTheme.cardOf(context),
             onPressed: () => context.go('/home'),
           ),
         ],

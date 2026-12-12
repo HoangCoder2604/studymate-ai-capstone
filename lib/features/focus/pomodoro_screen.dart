@@ -74,7 +74,7 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
               height: 230,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppTheme.cardDark,
+                color: AppTheme.cardOf(context),
                 border: Border.all(color: AppTheme.accentBlue, width: 4),
                 boxShadow: [
                   BoxShadow(
@@ -107,7 +107,7 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
                 Expanded(
                   child: FigmaPrimaryButton(
                     label: 'Đặt lại',
-                    color: AppTheme.cardDark,
+                    color: AppTheme.cardOf(context),
                     onPressed: _resetTimer,
                   ),
                 ),

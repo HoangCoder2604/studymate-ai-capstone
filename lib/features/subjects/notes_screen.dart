@@ -46,7 +46,7 @@ class NotesScreen extends ConsumerWidget {
           const SizedBox(height: 10),
           FigmaPrimaryButton(
             label: 'Tạo ghi chú mới',
-            color: AppTheme.cardDark,
+            color: AppTheme.cardOf(context),
             onPressed: () => context.push(
               Uri(path: '/note-editor', queryParameters: {
                 if (subjectId != null) 'subjectId': subjectId!,

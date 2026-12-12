@@ -99,7 +99,7 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           FigmaHeroBanner(
-            badge: 'FastAPI + Gemini Streaming',
+            badge: 'Gemini AI Studio',
             title: context.tr("Thiết lập bài kiểm tra AI"),
             subtitle: context.tr(
               "Chọn ghi chú nguồn, số lượng 5–10 câu và mức độ thử thách.",
@@ -113,7 +113,7 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             initialValue: selectedNote?.id,
-            dropdownColor: AppTheme.cardDark,
+            dropdownColor: AppTheme.cardOf(context),
             items: notes
                 .map((n) => DropdownMenuItem(value: n.id, child: Text(n.title)))
                 .toList(),
@@ -164,7 +164,7 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
                     label: Center(child: Text(context.tr(level.label))),
                     selected: selected,
                     selectedColor: AppTheme.primaryPurple,
-                    backgroundColor: AppTheme.cardDark,
+                    backgroundColor: AppTheme.cardOf(context),
                     onSelected: _isStreaming
                         ? null
                         : (_) => setState(() => _difficulty = level),
@@ -196,7 +196,7 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppTheme.cardDark,
+                color: AppTheme.cardOf(context),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: AppTheme.primaryPurple.withOpacity(0.5),
@@ -206,7 +206,7 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    context.tr("STREAMING SSE ĐANG XỬ LÝ..."),
+                    context.tr("AI ĐANG XỬ LÝ TỪNG BƯỚC..."),
                     style: TextStyle(
                       color: AppTheme.primaryPurple,
                       fontSize: 11,

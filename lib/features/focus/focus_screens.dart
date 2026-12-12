@@ -134,7 +134,7 @@ class StudyTasksAndScheduleScreen extends ConsumerWidget {
     return Card(
       key: ValueKey(task.id),
       margin: const EdgeInsets.only(bottom: 8),
-      color: AppTheme.cardDark,
+      color: AppTheme.cardOf(context),
       child: Row(
         children: [
           Checkbox(
@@ -178,10 +178,10 @@ class StudyTasksAndScheduleScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(
+                    Icon(
                       Icons.edit_outlined,
                       size: 16,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryOf(context),
                     ),
                   ],
                 ),
@@ -336,7 +336,7 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
   void _showSessionSummary() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.cardDark,
+      backgroundColor: AppTheme.cardOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -401,7 +401,7 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
               height: 225,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppTheme.cardDark,
+                color: AppTheme.cardOf(context),
                 border: Border.all(color: AppTheme.accentBlue, width: 4),
               ),
               child: Center(
@@ -421,7 +421,7 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
                 Expanded(
                   child: FigmaPrimaryButton(
                     label: context.tr("Hoàn thành sớm"),
-                    color: AppTheme.cardDark,
+                    color: AppTheme.cardOf(context),
                     onPressed: _showSessionSummary,
                   ),
                 ),

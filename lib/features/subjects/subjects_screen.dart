@@ -20,7 +20,7 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
   void _showAddSubjectSheet() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppTheme.cardDark,
+      backgroundColor: AppTheme.cardOf(context),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -56,7 +56,7 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
           const SizedBox(height: 4),
           Text(
             context.tr("Quản lý tài liệu học tập theo từng học phần"),
-            style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+            style: TextStyle(color: AppTheme.textSecondaryOf(context), fontSize: 13),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -75,9 +75,9 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
                 badgeColor: AppTheme.accentBlue,
                 title: sub.name,
                 subtitle: context.tr("{0} ghi chú", [noteCounts[sub.id] ?? 0]),
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.chevron_right,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryOf(context),
                 ),
                 onTap: () => context.push('/subject-detail/${sub.id}'),
               ),
@@ -85,7 +85,7 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
           ),
           const SizedBox(height: 12),
           FigmaPrimaryButton(
-            label: context.tr("Thêm môn học / tạo ghi chú"),
+            label: context.tr("Thêm môn học mới"),
             icon: Icons.add,
             onPressed: _showAddSubjectSheet,
           ),

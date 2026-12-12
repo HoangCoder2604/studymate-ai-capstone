@@ -1,13 +1,80 @@
 import '../../core/l10n/study_localizations.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/figma_scaffold.dart';
+import '../../data/auth/firebase_auth_providers.dart';
 import '../../data/providers/study_providers.dart';
 import '../../domain/models/study_models.dart';
 
-// Frame Figma: AI Tutor Chat
+class _ChatThread {
+  final String id;
+  final String title;
+  final String? noteId;
+  final int updatedAtMillis;
+  final List<Map<String, String>> messages;
+
+  const _ChatThread({
+    required this.id,
+    required this.title,
+    this.noteId,
+    required this.updatedAtMillis,
+    required this.messages,
+  });
+
+  _ChatThread copyWith({
+    String? title,
+    String? noteId,
+    bool clearNoteId = false,
+    int? updatedAtMillis,
+    List<Map<String, String>>? messages,
+  }) {
+    return _ChatThread(
+      id: id,
+      title: title ?? this.title,
+      noteId: clearNoteId ? null : (noteId ?? this.noteId),
+      updatedAtMillis: updatedAtMillis ?? this.updatedAtMillis,
+      messages: messages ?? this.messages,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'noteId': noteId,
+    'updatedAtMillis': updatedAtMillis,
+    'messages': messages,
+  };
+
+  factory _ChatThread.fromJson(Map<String, dynamic> json) {
+    final rawMsgs = json['messages'];
+    final msgs = <Map<String, String>>[];
+    if (rawMsgs is List) {
+      for (final item in rawMsgs) {
+        if (item is Map) {
+          msgs.add({
+            'role': item['role']?.toString() ?? 'ai',
+            'text': item['text']?.toString() ?? '',
+          });
+        }
+      }
+    }
+    return _ChatThread(
+      id: json['id']?.toString() ?? 'thread_${DateTime.now().millisecondsSinceEpoch}',
+      title: json['title']?.toString() ?? 'Cuộc trò chuyện mới',
+      noteId: json['noteId']?.toString(),
+      updatedAtMillis: (json['updatedAtMillis'] is int)
+          ? json['updatedAtMillis'] as int
+          : DateTime.now().millisecondsSinceEpoch,
+      messages: msgs,
+    );
+  }
+}
+
+// Frame Figma: AI Tutor Chat (Đa phiên hội thoại giống ChatGPT / Gemini)
 class AiTutorChatScreen extends ConsumerStatefulWidget {
   const AiTutorChatScreen({super.key});
 
@@ -18,16 +85,404 @@ class AiTutorChatScreen extends ConsumerStatefulWidget {
 class _AiTutorChatScreenState extends ConsumerState<AiTutorChatScreen> {
   final _msgCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
-  final List<Map<String, String>> _messages = [
+
+  List<_ChatThread> _threads = [];
+  String? _activeThreadId;
+  List<Map<String, String>> _messages = [];
+  String? _selectedNoteId;
+  AiTutorAnswer? _lastAnswer;
+  bool _sending = false;
+  bool _loadingHistory = true;
+  String? _loadedKey;
+
+  String _storageKey(String? uid, String? email) {
+    final cleanUid = (uid ?? '').trim();
+    if (cleanUid.isNotEmpty) {
+      return 'chat_threads_v2_uid_$cleanUid';
+    }
+    final cleanEmail = (email ?? '').trim().toLowerCase();
+    if (cleanEmail.isNotEmpty && cleanEmail != 'student@studymate.ai') {
+      return 'chat_threads_v2_email_$cleanEmail';
+    }
+    return 'chat_threads_v2_last_active';
+  }
+
+  List<Map<String, String>> _welcomeMessages() => [
     {
       'role': 'ai',
       'text':
           'Xin chào! Mình là Gia sư AI StudyMate. Bạn có thể chọn một ghi chú làm ngữ cảnh bên trên và đặt câu hỏi bất kỳ nhé.',
     },
   ];
-  String? _selectedNoteId;
-  AiTutorAnswer? _lastAnswer;
-  bool _sending = false;
+
+  _ChatThread _createBlankThread() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return _ChatThread(
+      id: 'chat_$now',
+      title: 'Cuộc trò chuyện mới',
+      updatedAtMillis: now,
+      messages: _welcomeMessages(),
+    );
+  }
+
+  Future<SharedPreferences> _prefs() async {
+    return ref.read(studyPreferencesProvider) ??
+        await SharedPreferences.getInstance();
+  }
+
+  AiTutorAnswer? _extractLastAnswer(List<Map<String, String>> msgs) {
+    for (int i = msgs.length - 1; i >= 1; i--) {
+      if (msgs[i]['role'] == 'ai' && msgs[i - 1]['role'] == 'user') {
+        return AiTutorAnswer(
+          question: msgs[i - 1]['text'] ?? '',
+          reply: msgs[i]['text'] ?? '',
+        );
+      }
+    }
+    return null;
+  }
+
+  Future<void> _loadThreads(String? uid, String? email) async {
+    final key = _storageKey(uid, email);
+    if (_loadedKey == key && !_loadingHistory) return;
+    _loadedKey = key;
+
+    final prefs = await _prefs();
+    final raw =
+        prefs.getString(key) ?? prefs.getString('chat_threads_v2_last_active');
+
+    final restored = <_ChatThread>[];
+    if (raw != null && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is Map) {
+              final thread = _ChatThread.fromJson(
+                Map<String, dynamic>.from(item),
+              );
+              if (thread.messages.isNotEmpty) {
+                restored.add(thread);
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    restored.sort((a, b) => b.updatedAtMillis.compareTo(a.updatedAtMillis));
+    final initialThread =
+        restored.isNotEmpty ? restored.first : _createBlankThread();
+    final threadList = restored.isNotEmpty ? restored : [initialThread];
+
+    if (!mounted) return;
+    setState(() {
+      _threads = threadList;
+      _activeThreadId = initialThread.id;
+      _messages = List<Map<String, String>>.from(initialThread.messages);
+      _selectedNoteId = initialThread.noteId;
+      _lastAnswer = _extractLastAnswer(initialThread.messages);
+      _loadingHistory = false;
+    });
+    _scrollToBottom();
+  }
+
+  Future<void> _persistThreads() async {
+    final prefs = await _prefs();
+    final uid = ref.read(accountUidProvider);
+    final email = ref.read(accountEmailProvider);
+    final key = _storageKey(uid, email);
+    final encoded = jsonEncode(_threads.map((t) => t.toJson()).toList());
+    await prefs.setString(key, encoded);
+    await prefs.setString('chat_threads_v2_last_active', encoded);
+  }
+
+  String _deriveTitleFromPrompt(String prompt, String existingTitle) {
+    if (existingTitle != 'Cuộc trò chuyện mới') return existingTitle;
+    final clean = prompt.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (clean.length <= 42) return clean;
+    return '${clean.substring(0, 42)}…';
+  }
+
+  Future<void> _syncCurrentMessagesToActiveThread({String? firstUserPrompt}) async {
+    final activeId = _activeThreadId;
+    if (activeId == null) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final idx = _threads.indexWhere((t) => t.id == activeId);
+    if (idx == -1) return;
+
+    final current = _threads[idx];
+    final nextTitle = firstUserPrompt != null
+        ? _deriveTitleFromPrompt(firstUserPrompt, current.title)
+        : current.title;
+
+    final updated = current.copyWith(
+      title: nextTitle,
+      noteId: _selectedNoteId,
+      clearNoteId: _selectedNoteId == null,
+      updatedAtMillis: now,
+      messages: List<Map<String, String>>.from(_messages),
+    );
+
+    final nextList = [..._threads];
+    nextList.removeAt(idx);
+    nextList.insert(0, updated);
+
+    setState(() {
+      _threads = nextList;
+    });
+    await _persistThreads();
+  }
+
+  Future<void> _startNewChat() async {
+    if (_sending) return;
+    // Nếu phiên hiện tại đang trống (chưa nhắn tin nào) thì giữ nguyên
+    final currentIdx = _threads.indexWhere((t) => t.id == _activeThreadId);
+    if (currentIdx != -1 && _threads[currentIdx].messages.length <= 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.tr("Bạn đang ở một cuộc trò chuyện mới rồi.")),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+      return;
+    }
+
+    final fresh = _createBlankThread();
+    setState(() {
+      _threads = [fresh, ..._threads];
+      _activeThreadId = fresh.id;
+      _messages = List<Map<String, String>>.from(fresh.messages);
+      _selectedNoteId = null;
+      _lastAnswer = null;
+    });
+    await _persistThreads();
+  }
+
+  void _switchToThread(_ChatThread thread) {
+    if (_sending) return;
+    setState(() {
+      _activeThreadId = thread.id;
+      _messages = List<Map<String, String>>.from(thread.messages);
+      _selectedNoteId = thread.noteId;
+      _lastAnswer = _extractLastAnswer(thread.messages);
+    });
+    _scrollToBottom();
+  }
+
+  Future<void> _deleteThread(String threadId) async {
+    final nextList = _threads.where((t) => t.id != threadId).toList();
+    if (nextList.isEmpty) {
+      final fresh = _createBlankThread();
+      nextList.add(fresh);
+    }
+    final nextActive = (_activeThreadId == threadId)
+        ? nextList.first
+        : nextList.firstWhere(
+            (t) => t.id == _activeThreadId,
+            orElse: () => nextList.first,
+          );
+
+    setState(() {
+      _threads = nextList;
+      _activeThreadId = nextActive.id;
+      _messages = List<Map<String, String>>.from(nextActive.messages);
+      _selectedNoteId = nextActive.noteId;
+      _lastAnswer = _extractLastAnswer(nextActive.messages);
+    });
+    await _persistThreads();
+  }
+
+  String _formatRelativeTime(int millis) {
+    final dt = DateTime.fromMillisecondsSinceEpoch(millis);
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Vừa xong';
+    if (diff.inHours < 1) return '${diff.inMinutes} phút trước';
+    if (diff.inDays < 1) return '${diff.inHours} giờ trước';
+    return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}';
+  }
+
+  void _showHistorySheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.cardOf(context),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            context.tr("Lịch sử trò chuyện AI"),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        FilledButton.icon(
+                          onPressed: () async {
+                            Navigator.pop(sheetCtx);
+                            await _startNewChat();
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.primaryPurple,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.add_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                          label: Text(
+                            context.tr("Đoạn chat mới"),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      context.tr(
+                        "Chọn một mục bên dưới để mở lại toàn bộ nội dung đã trao đổi.",
+                      ),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.textSecondaryOf(context),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.of(context).size.height * 0.55,
+                      ),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: _threads.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (_, idx) {
+                          final item = _threads[idx];
+                          final isSelected = item.id == _activeThreadId;
+                          final userMsgCount = item.messages
+                              .where((m) => m['role'] == 'user')
+                              .length;
+                          final lastPreview = item.messages.isNotEmpty
+                              ? (item.messages.last['text'] ?? '')
+                              : '';
+
+                          return InkWell(
+                            onTap: () {
+                              _switchToThread(item);
+                              Navigator.pop(sheetCtx);
+                            },
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? AppTheme.primaryPurple.withValues(
+                                        alpha: 0.14,
+                                      )
+                                    : AppTheme.bgOf(context),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppTheme.primaryPurple
+                                      : AppTheme.borderOf(context),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.chat_bubble_outline_rounded,
+                                    size: 18,
+                                    color: isSelected
+                                        ? AppTheme.primaryPurple
+                                        : AppTheme.textSecondaryOf(context),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
+                                            color: AppTheme.textPrimaryOf(
+                                              context,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          userMsgCount == 0
+                                              ? context.tr("Chưa có tin nhắn")
+                                              : '$userMsgCount câu hỏi • ${_formatRelativeTime(item.updatedAtMillis)} • $lastPreview',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: AppTheme.textSecondaryOf(
+                                              context,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: context.tr("Xóa mục này"),
+                                    icon: Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 18,
+                                      color: AppTheme.textSecondaryOf(context),
+                                    ),
+                                    onPressed: () async {
+                                      await _deleteThread(item.id);
+                                      setSheetState(() {});
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
   @override
   void dispose() {
@@ -63,6 +518,7 @@ class _AiTutorChatScreenState extends ConsumerState<AiTutorChatScreen> {
       _sending = true;
       _messages.add({'role': 'user', 'text': text});
     });
+    await _syncCurrentMessagesToActiveThread(firstUserPrompt: text);
     _scrollToBottom();
 
     try {
@@ -87,6 +543,7 @@ class _AiTutorChatScreenState extends ConsumerState<AiTutorChatScreen> {
           note: selectedNote,
         );
       });
+      await _syncCurrentMessagesToActiveThread();
       _scrollToBottom();
     } catch (error) {
       if (!mounted) return;
@@ -103,174 +560,260 @@ class _AiTutorChatScreenState extends ConsumerState<AiTutorChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final uid = ref.watch(accountUidProvider);
+    final email = ref.watch(accountEmailProvider);
+    if (_loadedKey != _storageKey(uid, email)) {
+      Future.microtask(() => _loadThreads(uid, email));
+    }
+
     final notes = ref.watch(notesProvider);
     final selectedId = notes.any((n) => n.id == _selectedNoteId)
         ? _selectedNoteId
         : null;
     final lastAnswer = _lastAnswer;
+    final activeThread = _threads
+        .where((t) => t.id == _activeThreadId)
+        .firstOrNull;
 
     return FigmaScaffold(
       appBar: AppBar(
-        title: const Text('AI Tutor Chat'),
-        actions: [
-          TextButton(
-            onPressed: _sending || lastAnswer == null
-                ? null
-                : () => context.push('/ai-answer-detail', extra: lastAnswer),
-            child: Text(context.tr("Chi tiết giải đáp")),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          if (notes.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-              child: DropdownButtonFormField<String?>(
-                initialValue: selectedId,
-                dropdownColor: AppTheme.cardDark,
-                decoration: InputDecoration(
-                  labelText: context.tr("Ngữ cảnh ghi chú (tùy chọn)"),
-                  isDense: true,
-                ),
-                items: [
-                  DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text(context.tr("Không gắn ghi chú cụ thể")),
-                  ),
-                  ...notes.map(
-                    (n) => DropdownMenuItem<String?>(
-                      value: n.id,
-                      child: Text(n.title, overflow: TextOverflow.ellipsis),
+        titleSpacing: 0,
+        title: InkWell(
+          onTap: _showHistorySheet,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    activeThread?.title ?? 'AI Tutor Chat',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                ],
-                onChanged: _sending
-                    ? null
-                    : (v) => setState(() => _selectedNoteId = v),
-              ),
-            ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: Row(
-              children: [
-                _ChipBtn(
-                  context.tr("Giải thích trọng tâm bài này"),
-                  _sending
-                      ? null
-                      : () => _send(context.tr("Giải thích trọng tâm bài này")),
                 ),
-                const SizedBox(width: 8),
-                _ChipBtn(
-                  context.tr("Cho ví dụ minh họa dễ hiểu"),
-                  _sending
-                      ? null
-                      : () => _send(context.tr("Cho ví dụ minh họa dễ hiểu")),
-                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
               ],
             ),
           ),
-          Expanded(
-            child: ListView.builder(
-              controller: _scrollCtrl,
-              padding: const EdgeInsets.all(20),
-              itemCount: _messages.length + (_sending ? 1 : 0),
-              itemBuilder: (context, idx) {
-                if (_sending && idx == _messages.length) {
-                  return Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cardDark,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppTheme.borderDark),
+        ),
+        actions: [
+          IconButton(
+            tooltip: context.tr("Danh sách lịch sử chat"),
+            icon: Badge(
+              isLabelVisible: _threads.length > 1,
+              label: Text('${_threads.length}'),
+              child: const Icon(Icons.history_rounded, size: 21),
+            ),
+            onPressed: _sending ? null : _showHistorySheet,
+          ),
+          IconButton(
+            tooltip: context.tr("Cuộc trò chuyện mới"),
+            icon: const Icon(Icons.edit_square, size: 20),
+            onPressed: _sending ? null : _startNewChat,
+          ),
+          if (lastAnswer != null)
+            IconButton(
+              tooltip: context.tr("Chi tiết giải đáp"),
+              icon: const Icon(Icons.article_outlined, size: 20),
+              onPressed: _sending
+                  ? null
+                  : () => context.push('/ai-answer-detail', extra: lastAnswer),
+            ),
+        ],
+      ),
+      body: _loadingHistory
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              children: [
+                if (notes.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                    child: DropdownButtonFormField<String?>(
+                      initialValue: selectedId,
+                      isExpanded: true,
+                      dropdownColor: AppTheme.cardOf(context),
+                      decoration: InputDecoration(
+                        labelText: context.tr("Ngữ cảnh ghi chú (tùy chọn)"),
+                        isDense: true,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                      items: [
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(
+                            context.tr("Không gắn ghi chú cụ thể"),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          SizedBox(width: 10),
-                          Text(
-                            context.tr("AI Tutor đang trả lời..."),
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppTheme.textSecondary,
+                        ),
+                        ...notes.map(
+                          (n) => DropdownMenuItem<String?>(
+                            value: n.id,
+                            child: Text(
+                              n.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-                final m = _messages[idx];
-                final isUser = m['role'] == 'user';
-                return Align(
-                  alignment: isUser
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(14),
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.78,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isUser
-                          ? AppTheme.primaryPurple
-                          : AppTheme.cardDark,
-                      borderRadius: BorderRadius.circular(16),
-                      border: isUser
+                        ),
+                      ],
+                      onChanged: _sending
                           ? null
-                          : Border.all(color: AppTheme.borderDark),
-                    ),
-                    child: Text(
-                      idx == 0 ? context.tr(m['text']!) : m['text']!,
-                      style: const TextStyle(fontSize: 14, height: 1.4),
+                          : (v) async {
+                              setState(() => _selectedNoteId = v);
+                              await _syncCurrentMessagesToActiveThread();
+                            },
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-            decoration: const BoxDecoration(
-              color: AppTheme.cardDark,
-              border: Border(top: BorderSide(color: AppTheme.borderDark)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _msgCtrl,
-                    enabled: !_sending,
-                    decoration: InputDecoration(
-                      hintText: context.tr("Nhập câu hỏi cho AI..."),
-                    ),
-                    onSubmitted: (_) => _send(),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      _ChipBtn(
+                        context.tr("Giải thích trọng tâm bài này"),
+                        _sending
+                            ? null
+                            : () => _send(
+                                context.tr("Giải thích trọng tâm bài này"),
+                              ),
+                      ),
+                      const SizedBox(width: 8),
+                      _ChipBtn(
+                        context.tr("Cho ví dụ minh họa dễ hiểu"),
+                        _sending
+                            ? null
+                            : () => _send(
+                                context.tr("Cho ví dụ minh họa dễ hiểu"),
+                              ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                IconButton.filled(
-                  onPressed: _sending ? null : _send,
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppTheme.primaryPurple,
-                    padding: const EdgeInsets.all(14),
+                Expanded(
+                  child: ListView.builder(
+                    controller: _scrollCtrl,
+                    padding: const EdgeInsets.all(20),
+                    itemCount: _messages.length + (_sending ? 1 : 0),
+                    itemBuilder: (context, idx) {
+                      if (_sending && idx == _messages.length) {
+                        return Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppTheme.cardOf(context),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: AppTheme.borderOf(context),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  context.tr("AI Tutor đang trả lời..."),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppTheme.textSecondaryOf(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
+                      final m = _messages[idx];
+                      final isUser = m['role'] == 'user';
+                      return Align(
+                        alignment: isUser
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(14),
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.78,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isUser
+                                ? AppTheme.primaryPurple
+                                : AppTheme.cardOf(context),
+                            borderRadius: BorderRadius.circular(16),
+                            border: isUser
+                                ? null
+                                : Border.all(color: AppTheme.borderOf(context)),
+                          ),
+                          child: Text(
+                            idx == 0 ? context.tr(m['text']!) : m['text']!,
+                            style: TextStyle(
+                              fontSize: 14,
+                              height: 1.4,
+                              color: isUser
+                                  ? Colors.white
+                                  : AppTheme.textPrimaryOf(context),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  icon: const Icon(Icons.send_rounded, color: Colors.white),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.cardOf(context),
+                    border: Border(
+                      top: BorderSide(color: AppTheme.borderOf(context)),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _msgCtrl,
+                          enabled: !_sending,
+                          decoration: InputDecoration(
+                            hintText: context.tr("Nhập câu hỏi cho AI..."),
+                          ),
+                          onSubmitted: (_) => _send(),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      IconButton.filled(
+                        onPressed: _sending ? null : _send,
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppTheme.primaryPurple,
+                          padding: const EdgeInsets.all(14),
+                        ),
+                        icon: const Icon(
+                          Icons.send_rounded,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -284,8 +827,8 @@ class _ChipBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     return ActionChip(
       label: Text(label, style: const TextStyle(fontSize: 12)),
-      backgroundColor: AppTheme.cardDark,
-      side: const BorderSide(color: AppTheme.borderDark),
+      backgroundColor: AppTheme.cardOf(context),
+      side: BorderSide(color: AppTheme.borderOf(context)),
       onPressed: onTap,
     );
   }
@@ -416,12 +959,13 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
           else ...[
             Text(
               context.tr("Chọn ghi chú cần tóm tắt"),
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               initialValue: selectedNote?.id,
-              dropdownColor: AppTheme.cardDark,
+              isExpanded: true,
+              dropdownColor: AppTheme.cardOf(context),
               items: notes
                   .map(
                     (n) => DropdownMenuItem(

@@ -36,7 +36,7 @@ GoRouter createAppRouter({
     return publicRoutes.contains(state.uri.path) ? null : '/login';
   },
   errorBuilder: (context, state) => Scaffold(
-    backgroundColor: AppTheme.bgDark,
+    backgroundColor: AppTheme.bgOf(context),
     body: Center(
       child: ElevatedButton(
         onPressed: () => context.go('/home'),
@@ -199,12 +199,17 @@ GoRouter createAppRouter({
     ),
     GoRoute(
       path: '/flashcards',
-      builder: (_, __) => const FlashcardDeckScreen(),
+      builder: (_, state) => FlashcardDeckScreen(
+        deckFilter: state.uri.queryParameters['deck'],
+      ),
     ),
     GoRoute(
       path: '/flashcard-study',
       builder: (_, state) {
-        return FlashcardStudyScreen(cardId: state.uri.queryParameters['id']);
+        return FlashcardStudyScreen(
+          cardId: state.uri.queryParameters['id'],
+          deckFilter: state.uri.queryParameters['deck'],
+        );
       },
     ),
     GoRoute(
@@ -257,7 +262,7 @@ class _NotFoundFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.bgDark,
+      backgroundColor: AppTheme.bgOf(context),
       appBar: AppBar(title: Text(context.tr("Thông báo"))),
       body: Center(
         child: Padding(
@@ -304,7 +309,7 @@ class MainShell extends ConsumerWidget {
         Scaffold(
           body: child,
           bottomNavigationBar: NavigationBar(
-            backgroundColor: AppTheme.cardDark,
+            backgroundColor: AppTheme.cardOf(context),
             indicatorColor: AppTheme.primaryPurple.withValues(alpha: 0.22),
             selectedIndex: selectedIndex,
             onDestinationSelected: (i) {
@@ -315,8 +320,8 @@ class MainShell extends ConsumerWidget {
             },
             destinations: [
               NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded),
+                icon: const Icon(Icons.home_outlined),
+                selectedIcon: const Icon(Icons.home_rounded),
                 label: context.tr("Trang chủ"),
               ),
               NavigationDestination(

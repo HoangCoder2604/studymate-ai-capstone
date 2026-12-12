@@ -38,7 +38,7 @@ class NotesLibraryScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(20),
         children: [
           FigmaHeroBanner(
-            badge: context.tr("Kho lưu trữ Offline-First"),
+            badge: context.tr("Kho lưu trữ ngoại tuyến"),
             title: context.tr("Ghi chú của bạn"),
             subtitle: context.tr(
               "Ghi chú được lưu trên thiết bị và có thể mở khi mất mạng.",
@@ -52,7 +52,7 @@ class NotesLibraryScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 10),
               child: FigmaSectionCard(
                 badge:
-                    '${note.subjectName} • ${note.isSynced ? "Synced" : "Offline"}',
+                    '${note.subjectName} • ${note.isSynced ? context.tr("Đã đồng bộ") : context.tr("Lưu Offline")}',
                 badgeColor: note.isSynced
                     ? AppTheme.accentTeal
                     : AppTheme.accentAmber,
@@ -196,7 +196,7 @@ class NoteDetailScreen extends ConsumerWidget {
           const SizedBox(height: 10),
           FigmaPrimaryButton(
             label: context.tr("Tóm tắt bằng AI Study Summary"),
-            color: AppTheme.cardDark,
+            color: AppTheme.cardOf(context),
             onPressed: () => context.push('/ai-summary'),
           ),
         ],
@@ -380,7 +380,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             initialValue: _subjectId(subjects),
-            dropdownColor: AppTheme.cardDark,
+            dropdownColor: AppTheme.cardOf(context),
             items: subjects
                 .map((s) => DropdownMenuItem(value: s.id, child: Text(s.name)))
                 .toList(),
@@ -461,7 +461,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           FigmaPrimaryButton(
             label: _saving
                 ? context.tr("Đang lưu ghi chú…")
-                : context.tr("Lưu ghi chú (Offline-First)"),
+                : context.tr("Lưu ghi chú"),
             color: AppTheme.accentTeal,
             textColor: Colors.black,
             icon: Icons.save_rounded,

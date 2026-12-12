@@ -36,7 +36,7 @@ class OnboardingScreen extends StatelessWidget {
                     Text(
                       context.tr("Người bạn đồng hành học tập thông minh"),
                       style: TextStyle(
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.textSecondaryOf(context),
                         fontSize: 13,
                       ),
                     ),
@@ -78,7 +78,7 @@ class OnboardingScreen extends StatelessWidget {
             const SizedBox(height: 12),
             FigmaPrimaryButton(
               label: context.tr("Đã có tài khoản"),
-              color: AppTheme.cardDark,
+              color: AppTheme.cardOf(context),
               onPressed: () => context.go('/login'),
             ),
           ],
@@ -142,19 +142,19 @@ class _OnboardingGoalsScreenState extends ConsumerState<OnboardingGoalsScreen> {
                       : context.tr("Mục tiêu"),
                   badgeColor: selected
                       ? AppTheme.primaryPurple
-                      : AppTheme.textSecondary,
+                      : AppTheme.textSecondaryOf(context),
                   title: context.tr(g['title']!),
                   subtitle: context.tr(g['sub']!),
                   borderColor: selected
                       ? AppTheme.primaryPurple
-                      : AppTheme.borderDark,
+                      : AppTheme.borderOf(context),
                   trailing: Icon(
                     selected
                         ? Icons.radio_button_checked
                         : Icons.radio_button_off,
                     color: selected
                         ? AppTheme.primaryPurple
-                        : AppTheme.textSecondary,
+                        : AppTheme.textSecondaryOf(context),
                   ),
                   onTap: () => setState(() => _selectedGoal = g['title']!),
                 ),
@@ -255,17 +255,17 @@ class _OnboardingInterestsScreenState
                       : context.tr("Lĩnh vực"),
                   badgeColor: active
                       ? AppTheme.accentTeal
-                      : AppTheme.textSecondary,
+                      : AppTheme.textSecondaryOf(context),
                   title: context.tr(title),
                   subtitle: context.tr(t['sub']!),
                   borderColor: active
                       ? AppTheme.accentTeal
-                      : AppTheme.borderDark,
+                      : AppTheme.borderOf(context),
                   trailing: Icon(
                     active ? Icons.check_circle : Icons.circle_outlined,
                     color: active
                         ? AppTheme.accentTeal
-                        : AppTheme.textSecondary,
+                        : AppTheme.textSecondaryOf(context),
                   ),
                   onTap: () {
                     setState(() {

@@ -149,7 +149,7 @@ class _NoteConflictScreenState extends ConsumerState<NoteConflictScreen> {
               padding: EdgeInsets.only(bottom: 16),
               child: Text(
                 context.tr(
-                  "Đang chờ đồng bộ. App sẽ giữ cả hai bản cho đến khi Firestore xác nhận.",
+                  "Đang chờ đồng bộ. Ứng dụng sẽ giữ cả hai bản cho đến khi máy chủ xác nhận.",
                 ),
               ),
             ),
@@ -188,7 +188,7 @@ class _NoteConflictScreenState extends ConsumerState<NoteConflictScreen> {
           ] else if (resolution?.status == NoteResolutionStatus.applied) ...[
             Text(
               context.tr(
-                "Đã lưu lên Firestore. Đang cập nhật ghi chú trên thiết bị…",
+                "Đã lưu lên đám mây. Đang cập nhật ghi chú trên thiết bị…",
               ),
             ),
           ] else ...[

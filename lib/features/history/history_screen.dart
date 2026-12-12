@@ -51,9 +51,9 @@ class HistoryScreen extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppTheme.cardDark,
+                  color: AppTheme.cardOf(context),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppTheme.borderDark),
+                  border: Border.all(color: AppTheme.borderOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,7 +80,7 @@ class HistoryScreen extends ConsumerWidget {
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 6,
-                        backgroundColor: AppTheme.borderDark,
+                        backgroundColor: AppTheme.borderOf(context),
                         color: AppTheme.accentBlue,
                       ),
                     ),
