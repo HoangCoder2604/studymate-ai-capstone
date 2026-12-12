@@ -569,4 +569,36 @@ const studyEnglish = <String, String>{
   "Tối": "Dark",
   "Hệ thống": "System",
   "Không lưu được chế độ giao diện.": "Could not save the theme preference.",
+  "1. Chọn nguồn nội dung": "1. Choose content source",
+  "Từ ghi chú": "From notes",
+  "Tải file": "Upload file",
+  "Tài liệu tải lên": "Uploaded document",
+  "Tải file tài liệu từ máy": "Upload a document from your device",
+  "Hỗ trợ .txt, .md, .docx, .pdf, .csv, .json (tối đa 10 MB)":
+      "Supports .txt, .md, .docx, .pdf, .csv, .json (up to 10 MB)",
+  "Chọn file": "Choose file",
+  "Đổi file": "Change file",
+  "Xóa file": "Remove file",
+  "ký tự": "chars",
+  "Đính kèm file": "Attach file",
+  "Chọn ghi chú nguồn hoặc tải file tài liệu, tùy chỉnh 5–10 câu và độ khó.":
+      "Pick a note or upload a document, then choose 5–10 questions and difficulty.",
+  "Chọn ghi chú hoặc tải file tài liệu để AI tổng hợp ý chính cốt lõi.":
+      "Pick a note or upload a document so AI can summarize the key takeaways.",
+  "Hãy tạo ghi chú hoặc chuyển sang mục Tải file để dùng AI Study Summary.":
+      "Create a note or switch to Upload file to use AI Study Summary.",
+  "Hãy tóm tắt và giải thích nội dung chính của tài liệu này.":
+      "Please summarize and explain the main points of this document.",
+  "Tài liệu dài nên hệ thống tự động lấy 14.500 ký tự đầu để AI xử lý.":
+      "This document is long, so the first 14,500 characters are sent to AI.",
+  "File không có nội dung văn bản để AI phân tích.":
+      "The file has no readable text for AI to analyze.",
+  "File vượt quá dung lượng tối đa 10 MB.":
+      "The file exceeds the 10 MB size limit.",
+  "Không đọc được nội dung file Word (.docx).":
+      "Could not read the Word (.docx) file content.",
+  "Không đọc được dữ liệu file đã chọn.":
+      "Could not read the selected file.",
+  "Không trích xuất được chữ từ file PDF này (có thể là PDF dạng ảnh scan hoặc bị mã hóa). Hãy thử file .txt, .md, .docx hoặc PDF có lớp chữ.":
+      "No readable text was found in this PDF (it may be scanned or encrypted). Try a .txt, .md, .docx, or text-based PDF.",
 };

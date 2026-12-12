@@ -7,6 +7,7 @@ import '../../core/widgets/figma_scaffold.dart';
 import '../../data/providers/study_providers.dart';
 import '../../data/repositories/study_repository.dart';
 import '../../domain/models/study_models.dart';
+import '../ai_tools/ai_file_picker.dart';
 
 class AiGeneratorScreen extends ConsumerStatefulWidget {
   final NoteModel? initialNote;
@@ -18,6 +19,8 @@ class AiGeneratorScreen extends ConsumerStatefulWidget {
 
 class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
   String? _selectedNoteId;
+  bool _useUploadedFile = false;
+  AiUploadedFile? _uploadedFile;
   int _count = 5;
   DifficultyLevel _difficulty = DifficultyLevel.medium;
   bool _isStreaming = false;
@@ -34,8 +37,32 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
       notes.where((note) => note.id == _selectedNoteId).firstOrNull ??
       notes.firstOrNull;
 
+  Future<void> _pickFile() async {
+    if (_isStreaming) return;
+    try {
+      final picked = await ref.read(aiFilePickerProvider).pickDocument();
+      if (!mounted || picked == null) return;
+      setState(() {
+        _uploadedFile = picked;
+        _useUploadedFile = true;
+        _errorMessage = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is AiFileException
+          ? context.tr(error.message)
+          : context.tr('Không đọc được dữ liệu file đã chọn.');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   Future<void> _generate() async {
-    final note = _selectedNote(ref.read(notesProvider));
+    final uploaded = _useUploadedFile ? _uploadedFile : null;
+    final note = _useUploadedFile
+        ? uploaded?.toVirtualNote(subjectName: context.tr('Tài liệu tải lên'))
+        : _selectedNote(ref.read(notesProvider));
     if (note == null || _isStreaming) return;
     setState(() {
       _isStreaming = true;
@@ -68,7 +95,7 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
           .saveQuiz(
             title: note.title,
             subjectName: note.subjectName,
-            subjectId: note.subjectId,
+            subjectId: _useUploadedFile ? null : note.subjectId,
             difficulty: _difficulty.label,
             questions: generatedQuestions,
           );
@@ -92,6 +119,9 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
   Widget build(BuildContext context) {
     final notes = ref.watch(notesProvider);
     final selectedNote = _selectedNote(notes);
+    final canGenerate =
+        !_isStreaming &&
+        (_useUploadedFile ? _uploadedFile != null : selectedNote != null);
 
     return FigmaScaffold(
       appBar: AppBar(title: Text(context.tr("AI tạo câu hỏi trắc nghiệm"))),
@@ -102,25 +132,64 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
             badge: 'Gemini AI Studio',
             title: context.tr("Thiết lập bài kiểm tra AI"),
             subtitle: context.tr(
-              "Chọn ghi chú nguồn, số lượng 5–10 câu và mức độ thử thách.",
+              "Chọn ghi chú nguồn hoặc tải file tài liệu, tùy chỉnh 5–10 câu và độ khó.",
             ),
           ),
           const SizedBox(height: 20),
           Text(
-            context.tr("1. Chọn ghi chú nguồn"),
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            context.tr("1. Chọn nguồn nội dung"),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
           ),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            initialValue: selectedNote?.id,
-            dropdownColor: AppTheme.cardOf(context),
-            items: notes
-                .map((n) => DropdownMenuItem(value: n.id, child: Text(n.title)))
-                .toList(),
-            onChanged: _isStreaming
-                ? null
-                : (v) => setState(() => _selectedNoteId = v),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: ChoiceChip(
+                  label: Center(child: Text(context.tr('Từ ghi chú'))),
+                  selected: !_useUploadedFile,
+                  selectedColor: AppTheme.primaryPurple,
+                  backgroundColor: AppTheme.cardOf(context),
+                  onSelected: _isStreaming
+                      ? null
+                      : (_) => setState(() => _useUploadedFile = false),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ChoiceChip(
+                  key: const Key('ai_generator_upload_tab'),
+                  label: Center(child: Text(context.tr('Tải file'))),
+                  selected: _useUploadedFile,
+                  selectedColor: AppTheme.primaryPurple,
+                  backgroundColor: AppTheme.cardOf(context),
+                  onSelected: _isStreaming
+                      ? null
+                      : (_) => setState(() => _useUploadedFile = true),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 12),
+          if (_useUploadedFile)
+            AiFileUploadCard(
+              file: _uploadedFile,
+              busy: _isStreaming,
+              onPick: _pickFile,
+              onClear: () => setState(() => _uploadedFile = null),
+            )
+          else
+            DropdownButtonFormField<String>(
+              initialValue: selectedNote?.id,
+              dropdownColor: AppTheme.cardOf(context),
+              items: notes
+                  .map(
+                    (n) => DropdownMenuItem(value: n.id, child: Text(n.title)),
+                  )
+                  .toList(),
+              onChanged: _isStreaming
+                  ? null
+                  : (v) => setState(() => _selectedNoteId = v),
+            ),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -179,7 +248,7 @@ class _AiGeneratorScreenState extends ConsumerState<AiGeneratorScreen> {
                 ? context.tr("AI đang tạo câu hỏi...")
                 : context.tr("Tạo câu hỏi bằng AI"),
             icon: Icons.auto_awesome,
-            onPressed: _isStreaming || selectedNote == null ? null : _generate,
+            onPressed: canGenerate ? _generate : null,
           ),
           if (_errorMessage != null) ...[
             const SizedBox(height: 14),

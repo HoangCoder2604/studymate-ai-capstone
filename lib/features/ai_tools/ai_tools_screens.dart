@@ -9,6 +9,7 @@ import '../../core/widgets/figma_scaffold.dart';
 import '../../data/auth/firebase_auth_providers.dart';
 import '../../data/providers/study_providers.dart';
 import '../../domain/models/study_models.dart';
+import 'ai_file_picker.dart';
 
 class _ChatThread {
   final String id;
@@ -90,6 +91,7 @@ class _AiTutorChatScreenState extends ConsumerState<AiTutorChatScreen> {
   String? _activeThreadId;
   List<Map<String, String>> _messages = [];
   String? _selectedNoteId;
+  AiUploadedFile? _attachedFile;
   AiTutorAnswer? _lastAnswer;
   bool _sending = false;
   bool _loadingHistory = true;
@@ -503,8 +505,33 @@ class _AiTutorChatScreenState extends ConsumerState<AiTutorChatScreen> {
     });
   }
 
+  Future<void> _pickFile() async {
+    if (_sending) return;
+    try {
+      final picked = await ref.read(aiFilePickerProvider).pickDocument();
+      if (!mounted || picked == null) return;
+      setState(() => _attachedFile = picked);
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is AiFileException
+          ? context.tr(error.message)
+          : context.tr('Không đọc được dữ liệu file đã chọn.');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   Future<void> _send([String? quickPrompt]) async {
-    final text = (quickPrompt ?? _msgCtrl.text).trim();
+    final attached = _attachedFile;
+    final rawText = (quickPrompt ?? _msgCtrl.text).trim();
+    final text = rawText.isNotEmpty
+        ? rawText
+        : (attached != null
+              ? context.tr(
+                  'Hãy tóm tắt và giải thích nội dung chính của tài liệu này.',
+                )
+              : '');
     if (text.isEmpty || _sending) return;
     _msgCtrl.clear();
 
@@ -513,20 +540,39 @@ class _AiTutorChatScreenState extends ConsumerState<AiTutorChatScreen> {
         ? null
         : notes.where((n) => n.id == _selectedNoteId).firstOrNull;
     final history = List<Map<String, String>>.from(_messages);
+    final displayText = attached == null
+        ? text
+        : '📎 ${attached.name}\n$text';
 
     setState(() {
       _sending = true;
-      _messages.add({'role': 'user', 'text': text});
+      _attachedFile = null;
+      _messages.add({'role': 'user', 'text': displayText});
     });
     await _syncCurrentMessagesToActiveThread(firstUserPrompt: text);
     _scrollToBottom();
 
     try {
-      final contextText = selectedNote == null
+      final contextParts = <String>[];
+      if (selectedNote != null) {
+        contextParts.add(
+          'Tiêu đề: ${selectedNote.title}\n'
+          'Ý chính: ${selectedNote.keyTakeaway}\n'
+          'Nội dung: ${selectedNote.content}',
+        );
+      }
+      if (attached != null) {
+        contextParts.add(
+          'Tài liệu đính kèm (${attached.name}):\n${attached.extractedText}',
+        );
+      }
+      final combinedContext = contextParts.isEmpty
           ? null
-          : 'Tiêu đề: ${selectedNote.title}\n'
-                'Ý chính: ${selectedNote.keyTakeaway}\n'
-                'Nội dung: ${selectedNote.content}';
+          : contextParts.join('\n\n---\n\n');
+      final contextText = combinedContext != null &&
+              combinedContext.length > aiMaxExtractedChars
+          ? combinedContext.substring(0, aiMaxExtractedChars)
+          : combinedContext;
       final reply = await ref
           .read(aiStudyServiceProvider)
           .chatWithTutor(
@@ -538,7 +584,7 @@ class _AiTutorChatScreenState extends ConsumerState<AiTutorChatScreen> {
       setState(() {
         _messages.add({'role': 'ai', 'text': reply});
         _lastAnswer = AiTutorAnswer(
-          question: text,
+          question: displayText,
           reply: reply,
           note: selectedNote,
         );
@@ -778,36 +824,107 @@ class _AiTutorChatScreenState extends ConsumerState<AiTutorChatScreen> {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 14, 16),
                   decoration: BoxDecoration(
                     color: AppTheme.cardOf(context),
                     border: Border(
                       top: BorderSide(color: AppTheme.borderOf(context)),
                     ),
                   ),
-                  child: Row(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _msgCtrl,
-                          enabled: !_sending,
-                          decoration: InputDecoration(
-                            hintText: context.tr("Nhập câu hỏi cho AI..."),
+                      if (_attachedFile != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Container(
+                            key: const Key('ai_chat_attached_file_chip'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryPurple.withValues(
+                                alpha: 0.14,
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: AppTheme.primaryPurple.withValues(
+                                  alpha: 0.45,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.description_outlined,
+                                  size: 16,
+                                  color: AppTheme.primaryPurple,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    '${_attachedFile!.name} (${_attachedFile!.formattedSize})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                InkWell(
+                                  onTap: _sending
+                                      ? null
+                                      : () =>
+                                            setState(() => _attachedFile = null),
+                                  child: const Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                    color: AppTheme.accentRose,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          onSubmitted: (_) => _send(),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      IconButton.filled(
-                        onPressed: _sending ? null : _send,
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppTheme.primaryPurple,
-                          padding: const EdgeInsets.all(14),
-                        ),
-                        icon: const Icon(
-                          Icons.send_rounded,
-                          color: Colors.white,
-                        ),
+                      Row(
+                        children: [
+                          IconButton(
+                            key: const Key('ai_chat_attach_file_btn'),
+                            tooltip: context.tr('Đính kèm file'),
+                            onPressed: _sending ? null : _pickFile,
+                            icon: const Icon(
+                              Icons.attach_file_rounded,
+                              color: AppTheme.primaryPurple,
+                            ),
+                          ),
+                          Expanded(
+                            child: TextField(
+                              controller: _msgCtrl,
+                              enabled: !_sending,
+                              decoration: InputDecoration(
+                                hintText: context.tr("Nhập câu hỏi cho AI..."),
+                              ),
+                              onSubmitted: (_) => _send(),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          IconButton.filled(
+                            onPressed: _sending ? null : _send,
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppTheme.primaryPurple,
+                              padding: const EdgeInsets.all(14),
+                            ),
+                            icon: const Icon(
+                              Icons.send_rounded,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -887,8 +1004,11 @@ class AiSummaryScreen extends ConsumerStatefulWidget {
 
 class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
   String? _selectedNoteId;
+  bool _useUploadedFile = false;
+  AiUploadedFile? _uploadedFile;
   bool _loading = false;
   AiSummaryResult? _result;
+  String? _summarizedTitle;
   String? _summarizedNoteId;
   String? _errorMessage;
 
@@ -896,8 +1016,32 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
       notes.where((note) => note.id == _selectedNoteId).firstOrNull ??
       notes.firstOrNull;
 
+  Future<void> _pickFile() async {
+    if (_loading) return;
+    try {
+      final picked = await ref.read(aiFilePickerProvider).pickDocument();
+      if (!mounted || picked == null) return;
+      setState(() {
+        _uploadedFile = picked;
+        _useUploadedFile = true;
+        _errorMessage = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is AiFileException
+          ? context.tr(error.message)
+          : context.tr('Không đọc được dữ liệu file đã chọn.');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   Future<void> _summarize() async {
-    final note = _selectedNote(ref.read(notesProvider));
+    final uploaded = _useUploadedFile ? _uploadedFile : null;
+    final note = _useUploadedFile
+        ? uploaded?.toVirtualNote(subjectName: context.tr('Tài liệu tải lên'))
+        : _selectedNote(ref.read(notesProvider));
     if (note == null || _loading) return;
     setState(() {
       _loading = true;
@@ -908,7 +1052,8 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
       if (!mounted) return;
       setState(() {
         _result = result;
-        _summarizedNoteId = note.id;
+        _summarizedTitle = note.title;
+        _summarizedNoteId = _useUploadedFile ? null : note.id;
       });
     } catch (error) {
       if (!mounted) return;
@@ -929,6 +1074,9 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
     final notes = ref.watch(notesProvider);
     final selectedNote = _selectedNote(notes);
     final result = _result;
+    final canSummarize =
+        !_loading &&
+        (_useUploadedFile ? _uploadedFile != null : selectedNote != null);
     final badgeColors = [
       AppTheme.accentTeal,
       AppTheme.accentBlue,
@@ -945,15 +1093,59 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
             badge: 'Gemini AI Summary',
             title: context.tr("Tóm tắt ghi chú thông minh"),
             subtitle: context.tr(
-              "Chọn ghi chú muốn ôn nhanh để AI tổng hợp ý chính cốt lõi.",
+              "Chọn ghi chú hoặc tải file tài liệu để AI tổng hợp ý chính cốt lõi.",
             ),
           ),
           const SizedBox(height: 16),
-          if (notes.isEmpty)
+          Row(
+            children: [
+              Expanded(
+                child: ChoiceChip(
+                  label: Center(child: Text(context.tr('Từ ghi chú'))),
+                  selected: !_useUploadedFile,
+                  selectedColor: AppTheme.primaryPurple,
+                  backgroundColor: AppTheme.cardOf(context),
+                  onSelected: _loading
+                      ? null
+                      : (_) => setState(() => _useUploadedFile = false),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ChoiceChip(
+                  key: const Key('ai_summary_upload_tab'),
+                  label: Center(child: Text(context.tr('Tải file'))),
+                  selected: _useUploadedFile,
+                  selectedColor: AppTheme.primaryPurple,
+                  backgroundColor: AppTheme.cardOf(context),
+                  onSelected: _loading
+                      ? null
+                      : (_) => setState(() => _useUploadedFile = true),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_useUploadedFile) ...[
+            AiFileUploadCard(
+              file: _uploadedFile,
+              busy: _loading,
+              onPick: _pickFile,
+              onClear: () => setState(() => _uploadedFile = null),
+            ),
+            const SizedBox(height: 16),
+            FigmaPrimaryButton(
+              label: _loading
+                  ? context.tr("AI đang tóm tắt...")
+                  : context.tr("Tóm tắt bằng Gemini AI"),
+              icon: Icons.summarize_rounded,
+              onPressed: canSummarize ? _summarize : null,
+            ),
+          ] else if (notes.isEmpty)
             FigmaSectionCard(
               title: context.tr("Chưa có ghi chú nào"),
               subtitle: context.tr(
-                "Hãy tạo một ghi chú trước khi sử dụng AI Study Summary.",
+                "Hãy tạo ghi chú hoặc chuyển sang mục Tải file để dùng AI Study Summary.",
               ),
             )
           else ...[
@@ -984,7 +1176,7 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
                   ? context.tr("AI đang tóm tắt...")
                   : context.tr("Tóm tắt bằng Gemini AI"),
               icon: Icons.summarize_rounded,
-              onPressed: _loading || selectedNote == null ? null : _summarize,
+              onPressed: canSummarize ? _summarize : null,
             ),
           ],
           if (_errorMessage != null) ...[
@@ -1001,9 +1193,7 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
             const SizedBox(height: 18),
             FigmaSectionCard(
               badge: context.tr("Tóm tắt tự động"),
-              title: selectedNote?.id == _summarizedNoteId
-                  ? selectedNote!.title
-                  : context.tr("Bản tóm tắt AI"),
+              title: _summarizedTitle ?? context.tr("Bản tóm tắt AI"),
               subtitle: result.summary,
             ),
             for (final (index, point) in result.bulletPoints.indexed) ...[
@@ -1022,8 +1212,8 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
               label: context.tr("Tạo bài trắc nghiệm từ ghi chú này"),
               icon: Icons.auto_awesome,
               onPressed: () => context.push(
-                selectedNote != null
-                    ? '/ai-generator?noteId=${selectedNote.id}'
+                _summarizedNoteId != null
+                    ? '/ai-generator?noteId=$_summarizedNoteId'
                     : '/ai-generator',
               ),
             ),
