@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
@@ -20,7 +21,7 @@ try:
 except ImportError:  # pragma: no cover - optional internal dep of google-genai
     httpx2 = None  # type: ignore[assignment]
 
-GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-2.5-flash-lite")
+GEMINI_MODELS = ("gemini-3.5-flash-lite",)
 GEMINI_MODEL = GEMINI_MODELS[0]
 GEMINI_TIMEOUT_MS = 45_000
 MAX_NOTE_TITLE_CHARS = 300
@@ -294,10 +295,22 @@ def _build_summary_prompt(title: str, content: str) -> str:
     )
 
 
+def _clean_plain_text(text: str) -> str:
+    """Strip leftover Markdown formatting while keeping natural Vietnamese layout."""
+    cleaned = text.replace("**", "").replace("__", "").replace("`", "")
+    cleaned = re.sub(r"(?m)^\s{0,3}#{1,6}\s+", "", cleaned)
+    cleaned = re.sub(r"(?m)^([ \t]*)\*[ \t]+", r"\1- ", cleaned)
+    cleaned = re.sub(r"\*([^*\s][^*]*?[^*\s]|[^*\s])\*", r"\1", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
+
+
 def _build_chat_system_instruction(note_context: str | None) -> str:
     base = (
-        "Bạn là Gia sư AI StudyMate thân thiện, chuyên nghiệp. Hãy giải đáp câu hỏi của "
-        "sinh viên bằng tiếng Việt ngắn gọn, rõ ràng, dễ hiểu và có ví dụ nếu cần."
+        "Bạn là Gia sư AI StudyMate thân thiện, gần gũi và chuyên nghiệp. Hãy giải đáp "
+        "câu hỏi của sinh viên bằng tiếng Việt tự nhiên, chia đoạn ngắn gọn, dùng gạch "
+        "đầu dòng '- ' hoặc đánh số '1., 2.' rõ ràng và có ví dụ nếu cần. Tuyệt đối "
+        "không sử dụng cú pháp Markdown như **, *, #, ` trong câu trả lời."
     )
     if note_context:
         return f"{base}\n\nNgữ cảnh ghi chú liên quan:\n{note_context}"
@@ -439,8 +452,12 @@ def create_ai_router(verify_account: Callable[..., Any]) -> APIRouter:
         except (ValidationError, json.JSONDecodeError):
             raise HTTPException(502, "Gemini returned an invalid summary payload") from None
 
-        summary = parsed.summary.strip()
-        bullets = [point.strip() for point in parsed.bullet_points if point.strip()]
+        summary = _clean_plain_text(parsed.summary)
+        bullets = [
+            cleaned_point
+            for point in parsed.bullet_points
+            if (cleaned_point := _clean_plain_text(point))
+        ]
         if not summary or not bullets:
             raise HTTPException(502, "Gemini returned an empty summary")
         return SummaryResponse(summary=summary, bullet_points=bullets)
@@ -460,7 +477,7 @@ def create_ai_router(verify_account: Callable[..., Any]) -> APIRouter:
             system_instruction=_build_chat_system_instruction(note_context),
             temperature=0.5,
         )
-        reply = await _run_gemini(client, contents, config)
+        reply = _clean_plain_text(await _run_gemini(client, contents, config))
         return ChatResponse(reply=reply)
 
     return router
