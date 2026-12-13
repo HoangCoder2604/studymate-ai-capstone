@@ -300,10 +300,12 @@ def _build_summary_prompt(title: str, content: str) -> str:
 
 def _clean_plain_text(text: str) -> str:
     """Strip leftover Markdown formatting while keeping natural Vietnamese layout."""
-    cleaned = text.replace("**", "").replace("__", "").replace("`", "")
-    cleaned = re.sub(r"(?m)^\s{0,3}#{1,6}\s+", "", cleaned)
-    cleaned = re.sub(r"(?m)^([ \t]*)\*[ \t]+", r"\1- ", cleaned)
-    cleaned = re.sub(r"\*([^*\s][^*]*?[^*\s]|[^*\s])\*", r"\1", cleaned)
+    cleaned = re.sub(r"(?m)^\s*[\*_]{3,}\s*$", "", text)
+    cleaned = cleaned.replace("**", "").replace("__", "").replace("`", "")
+    cleaned = re.sub(r"(?m)^\s*>\s*", "", cleaned)
+    cleaned = re.sub(r"(?m)^\s*#{1,6}\s+", "", cleaned)
+    cleaned = re.sub(r"(?m)^\s*[\*\+]\s+", "- ", cleaned)
+    cleaned = re.sub(r"\*([^*\n]+)\*", r"\1", cleaned)
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
     return cleaned.strip()
 
@@ -313,7 +315,7 @@ def _build_chat_system_instruction(note_context: str | None) -> str:
         "Bạn là Gia sư AI StudyMate thân thiện, gần gũi và chuyên nghiệp. Hãy giải đáp "
         "câu hỏi của sinh viên bằng tiếng Việt tự nhiên, chia đoạn ngắn gọn, dùng gạch "
         "đầu dòng '- ' hoặc đánh số '1., 2.' rõ ràng và có ví dụ nếu cần. Tuyệt đối "
-        "không sử dụng cú pháp Markdown như **, *, #, ` trong câu trả lời."
+        "không sử dụng cú pháp Markdown như **, *, >, #, ` trong câu trả lời."
     )
     if note_context:
         return f"{base}\n\nNgữ cảnh ghi chú liên quan:\n{note_context}"
@@ -480,7 +482,8 @@ def create_ai_router(verify_account: Callable[..., Any]) -> APIRouter:
             system_instruction=_build_chat_system_instruction(note_context),
             temperature=0.5,
         )
-        reply = _clean_plain_text(await _run_gemini(client, contents, config))
+        raw_reply = await _run_gemini(client, contents, config)
+        reply = _clean_plain_text(raw_reply)
         return ChatResponse(reply=reply)
 
     return router
