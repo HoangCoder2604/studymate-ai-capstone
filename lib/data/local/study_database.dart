@@ -199,7 +199,7 @@ class StudyDatabase extends _$StudyDatabase {
   final bool _tracksChanges;
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -240,10 +240,10 @@ class StudyDatabase extends _$StudyDatabase {
             await migrator.addColumn(syncChanges, syncChanges.mutationId);
           }
           if (_tracksChanges) {
-            await customStatement("""
+            await customStatement('''
               UPDATE sync_changes SET mutation_id = lower(hex(randomblob(16)))
               WHERE collection = 'notes' AND mutation_id IS NULL
-            """);
+            ''');
           }
         }
         if (from < 7) {

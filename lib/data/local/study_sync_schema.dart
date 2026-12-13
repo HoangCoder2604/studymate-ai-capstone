@@ -35,6 +35,14 @@ const _syncEntities = {
     ],
   ),
   'profiles': ('local_profiles', ['name', 'goal']),
+  'studyTasks': (
+    'local_study_tasks',
+    ['title', 'created_at', 'completed_at'],
+  ),
+  'studySessions': (
+    'local_study_sessions',
+    ['title', 'weekday_mask', 'start_minute', 'end_minute', 'details'],
+  ),
 };
 
 Iterable<String> get studySyncCollections => _syncEntities.keys;

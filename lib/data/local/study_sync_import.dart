@@ -127,6 +127,13 @@ extension StudyCloudImport on StudyDatabase {
         DriftSqlType.double when value is num && value.isFinite =>
           Variable<double>(value.toDouble()),
         DriftSqlType.bool when value is bool => Variable<bool>(value),
+        DriftSqlType.dateTime when value == null => const Variable<int>(null),
+        DriftSqlType.dateTime when value is int => Variable<int>(value),
+        DriftSqlType.dateTime when value is String => Variable<int>(
+          DateTime.tryParse(value)?.millisecondsSinceEpoch == null
+              ? null
+              : DateTime.parse(value).millisecondsSinceEpoch ~/ 1000,
+        ),
         _ => null,
       };
       if (variable == null) return false;

@@ -59,6 +59,8 @@ final pendingUploadsProvider = StreamProvider<int>((ref) {
           db.localQuizzes,
           db.localQuizAttempts,
           db.localProfiles,
+          db.localStudyTasks,
+          db.localStudySessions,
         },
       )
       .watchSingle()
