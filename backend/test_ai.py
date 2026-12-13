@@ -556,3 +556,28 @@ def test_chat_and_summary_return_clean_plain_text(client):
             "while lặp theo điều kiện đúng.",
         ],
     }
+
+
+def test_chat_strips_asterisks_blockquotes_and_plus_bullets(client):
+    test_client, mock_genai = client
+    mock_genai.models.generate_content.return_value = SimpleNamespace(
+        text=(
+            "Giải thích về **ảo giác** AI:\n"
+            "* **Phản ứng:** kiểm tra nguồn tin.\n"
+            "+ Xác minh lại *\"trích dẫn\"* trước khi dùng.\n"
+            "> trích dẫn mẫu trong tài liệu"
+        )
+    )
+
+    res = test_client.post("/v1/ai/chat", json={"message": "Ảo giác AI là gì?"})
+
+    assert res.status_code == 200
+    reply = res.json()["reply"]
+    assert "*" not in reply
+    assert ">" not in reply
+    assert reply == (
+        "Giải thích về ảo giác AI:\n"
+        "- Phản ứng: kiểm tra nguồn tin.\n"
+        "- Xác minh lại \"trích dẫn\" trước khi dùng.\n"
+        "trích dẫn mẫu trong tài liệu"
+    )
