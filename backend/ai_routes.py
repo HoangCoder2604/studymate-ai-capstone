@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
@@ -21,8 +22,9 @@ try:
 except ImportError:  # pragma: no cover - optional internal dep of google-genai
     httpx2 = None  # type: ignore[assignment]
 
-GEMINI_MODELS = ("gemini-3.5-flash-lite",)
-GEMINI_MODEL = GEMINI_MODELS[0]
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_MODELS = (GEMINI_MODEL, GEMINI_MODEL)
+GEMINI_RETRY_DELAY_SECONDS = 1.5
 GEMINI_TIMEOUT_MS = 45_000
 MAX_NOTE_TITLE_CHARS = 300
 MAX_NOTE_CONTENT_CHARS = 15_000
@@ -205,6 +207,7 @@ def _call_gemini_sync(
             except genai_errors.APIError as exc:
                 last_error = exc
                 if getattr(exc, "code", None) in (429, 503) and index < len(GEMINI_MODELS) - 1:
+                    time.sleep(GEMINI_RETRY_DELAY_SECONDS)
                     continue
                 raise
         assert last_error is not None
