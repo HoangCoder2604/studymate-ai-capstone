@@ -399,26 +399,25 @@ def test_model_fallback_on_503_and_429(
     monkeypatch: pytest.MonkeyPatch,
     error_code: int,
 ):
-    assert ai_routes.GEMINI_MODELS == ("gemini-3.5-flash-lite",)
-    monkeypatch.setattr(
-        ai_routes,
-        "GEMINI_MODELS",
-        ("gemini-3.5-flash-lite", "gemini-3.5-flash"),
-    )
+    sleep_calls: list[float] = []
+    monkeypatch.setattr(ai_routes.time, "sleep", sleep_calls.append)
+    assert ai_routes.GEMINI_MODELS == ("gemini-3.5-flash-lite", "gemini-3.5-flash-lite")
+
     test_client, mock_genai = client
     mock_genai.models.generate_content.side_effect = [
         genai_errors.APIError(error_code, {"error": {"message": "Busy"}}, None),
-        SimpleNamespace(text="Phản hồi từ model dự phòng."),
+        SimpleNamespace(text="Phản hồi sau khi thử lại."),
     ]
 
-    res = test_client.post("/v1/ai/chat", json={"message": "Thử fallback"})
+    res = test_client.post("/v1/ai/chat", json={"message": "Thử retry"})
 
     assert res.status_code == 200
-    assert res.json() == {"reply": "Phản hồi từ model dự phòng."}
+    assert res.json() == {"reply": "Phản hồi sau khi thử lại."}
+    assert sleep_calls == [1.5]
     called_models = [
         call.kwargs["model"] for call in mock_genai.models.generate_content.call_args_list
     ]
-    assert called_models == ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
+    assert called_models == ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"]
 
 
 def test_genai_client_stays_open_during_generate_content(
