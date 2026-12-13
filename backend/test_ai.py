@@ -394,7 +394,17 @@ def test_chat_history_normalization_merges_and_strips_leading_model(client):
 
 
 @pytest.mark.parametrize("error_code", [503, 429])
-def test_model_fallback_on_503_and_429(client, error_code: int):
+def test_model_fallback_on_503_and_429(
+    client,
+    monkeypatch: pytest.MonkeyPatch,
+    error_code: int,
+):
+    assert ai_routes.GEMINI_MODELS == ("gemini-3.5-flash-lite",)
+    monkeypatch.setattr(
+        ai_routes,
+        "GEMINI_MODELS",
+        ("gemini-3.5-flash-lite", "gemini-3.5-flash"),
+    )
     test_client, mock_genai = client
     mock_genai.models.generate_content.side_effect = [
         genai_errors.APIError(error_code, {"error": {"message": "Busy"}}, None),
@@ -408,7 +418,7 @@ def test_model_fallback_on_503_and_429(client, error_code: int):
     called_models = [
         call.kwargs["model"] for call in mock_genai.models.generate_content.call_args_list
     ]
-    assert called_models == ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
+    assert called_models == ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
 
 
 def test_genai_client_stays_open_during_generate_content(
@@ -488,3 +498,62 @@ def test_cors_allows_localhost_and_127_preflight():
             allowed_headers = res.headers.get("access-control-allow-headers", "").lower()
             assert "authorization" in allowed_headers
             assert "content-type" in allowed_headers
+
+
+def test_clean_plain_text_strips_markdown_and_preserves_vietnamese():
+    raw = (
+        "### **Khái niệm vòng lặp**\n"
+        "* Dùng `while` khi __chưa biết trước__ số lần lặp.\n"
+        "* Lưu ý *điều kiện dừng* và phép tính 2 * 3 = 6.\n"
+    )
+    cleaned = ai_routes._clean_plain_text(raw)
+    assert "**" not in cleaned
+    assert "__" not in cleaned
+    assert "`" not in cleaned
+    assert "#" not in cleaned
+    assert cleaned == (
+        "Khái niệm vòng lặp\n"
+        "- Dùng while khi chưa biết trước số lần lặp.\n"
+        "- Lưu ý điều kiện dừng và phép tính 2 * 3 = 6."
+    )
+
+
+def test_chat_and_summary_return_clean_plain_text(client):
+    test_client, mock_genai = client
+
+    mock_genai.models.generate_content.return_value = SimpleNamespace(
+        text="## **Giải thích nhanh**\n* **Bước 1:** Khởi tạo `i = 0`.\n* *Bước 2:* Kiểm tra điều kiện."
+    )
+    chat_res = test_client.post("/v1/ai/chat", json={"message": "Giải thích vòng lặp"})
+    assert chat_res.status_code == 200
+    reply = chat_res.json()["reply"]
+    assert "**" not in reply
+    assert reply == "Giải thích nhanh\n- Bước 1: Khởi tạo i = 0.\n- Bước 2: Kiểm tra điều kiện."
+
+    sys_instruction = mock_genai.models.generate_content.call_args.kwargs["config"].system_instruction
+    assert "không sử dụng cú pháp Markdown" in sys_instruction
+
+    mock_genai.models.generate_content.return_value = SimpleNamespace(
+        text=json.dumps(
+            {
+                "summary": "**Python** hỗ trợ hai vòng lặp __chính__.",
+                "bullet_points": [
+                    "* Dùng `for` để duyệt tuần tự.",
+                    "**while** lặp theo điều kiện đúng.",
+                ],
+            },
+            ensure_ascii=False,
+        )
+    )
+    sum_res = test_client.post(
+        "/v1/ai/summary",
+        json={"note_title": "Vòng lặp", "note_content": "for và while trong Python"},
+    )
+    assert sum_res.status_code == 200
+    assert sum_res.json() == {
+        "summary": "Python hỗ trợ hai vòng lặp chính.",
+        "bullet_points": [
+            "- Dùng for để duyệt tuần tự.",
+            "while lặp theo điều kiện đúng.",
+        ],
+    }
