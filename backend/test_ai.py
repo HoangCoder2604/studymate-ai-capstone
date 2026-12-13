@@ -564,7 +564,8 @@ def test_chat_strips_asterisks_blockquotes_and_plus_bullets(client):
         text=(
             "Giải thích về **ảo giác** AI:\n"
             "* **Phản ứng:** kiểm tra nguồn tin.\n"
-            "+ Xác minh lại *\"trích dẫn\"* trước khi dùng.\n"
+            "+ Xác minh lại *\"trích dẫn\"* và _thuật ngữ_ trước khi dùng.\n"
+            "***Lưu ý thêm:** đọc kỹ ngữ cảnh.\n"
             "> trích dẫn mẫu trong tài liệu"
         )
     )
@@ -578,6 +579,7 @@ def test_chat_strips_asterisks_blockquotes_and_plus_bullets(client):
     assert reply == (
         "Giải thích về ảo giác AI:\n"
         "- Phản ứng: kiểm tra nguồn tin.\n"
-        "- Xác minh lại \"trích dẫn\" trước khi dùng.\n"
+        "- Xác minh lại \"trích dẫn\" và thuật ngữ trước khi dùng.\n"
+        "Lưu ý thêm: đọc kỹ ngữ cảnh.\n"
         "trích dẫn mẫu trong tài liệu"
     )

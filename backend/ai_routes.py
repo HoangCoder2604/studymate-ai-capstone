@@ -306,6 +306,10 @@ def _clean_plain_text(text: str) -> str:
     cleaned = re.sub(r"(?m)^\s*#{1,6}\s+", "", cleaned)
     cleaned = re.sub(r"(?m)^\s*[\*\+]\s+", "- ", cleaned)
     cleaned = re.sub(r"\*([^*\n]+)\*", r"\1", cleaned)
+    cleaned = re.sub(r"(?<!\w)_([^_\n]+)_(?!\w)", r"\1", cleaned)
+    # Remove any stray unmatched Markdown asterisks attached to words/punctuation
+    # while keeping spaced multiplication operators such as "2 * 3 = 6".
+    cleaned = re.sub(r"(?<!\s)\*|\*(?!\s)", "", cleaned)
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
     return cleaned.strip()
 
