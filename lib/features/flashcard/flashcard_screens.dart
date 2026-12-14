@@ -1,11 +1,14 @@
 import '../../core/l10n/study_localizations.dart';
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/figma_scaffold.dart';
 import '../../data/providers/study_providers.dart';
+import '../../domain/models/study_models.dart';
 
 // Frame Figma: Chi tiết bộ thẻ ghi nhớ
 class FlashcardDeckScreen extends ConsumerWidget {
@@ -440,73 +443,191 @@ class AcademicVocabScreen extends StatefulWidget {
 }
 
 class _AcademicVocabScreenState extends State<AcademicVocabScreen> {
+  static const _roundSize = 5;
+  final _scrollController = ScrollController();
+  AssetBundle? _assetBundle;
+  late Future<void> _loading;
+  late Map<String, List<VocabItem>> _topics;
+  late String _topic;
+  late List<VocabItem> _words;
+  late List<VocabItem> _options;
   int _practiceIndex = 0;
   int? _selectedOption;
 
   @override
-  Widget build(BuildContext context) {
-    final vocabList = AiStudyService.getAcademicVocab();
-    final current = vocabList[_practiceIndex];
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bundle = DefaultAssetBundle.of(context);
+    if (identical(bundle, _assetBundle)) return;
+    _assetBundle = bundle;
+    _loading = _loadVocabulary(bundle);
+  }
 
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadVocabulary(AssetBundle bundle) async {
+    final json =
+        jsonDecode(await bundle.loadString('assets/vocabulary.json'))
+            as Map<String, dynamic>;
+    final topics = json.map(
+      (topic, entries) => MapEntry(
+        topic,
+        (entries as List<dynamic>)
+            .map((entry) => VocabItem.fromJson(entry as Map<String, dynamic>))
+            .toList(),
+      ),
+    );
+    final hasInvalidTopic = topics.values.any((words) {
+      final spellings = {for (final word in words) word.word.toLowerCase()};
+      final meanings = {for (final word in words) word.meaning.toLowerCase()};
+      return words.length < 4 ||
+          spellings.contains('') ||
+          meanings.contains('') ||
+          spellings.length != words.length ||
+          meanings.length != words.length;
+    });
+    if (topics.isEmpty || hasInvalidTopic) {
+      throw const FormatException(
+        'Each vocabulary topic must contain at least four distinct words and meanings.',
+      );
+    }
+    if (!mounted || !identical(bundle, _assetBundle)) return;
+    _topics = topics;
+    _startRound(topics.keys.first);
+  }
+
+  void _startRound(String topic) {
+    _topic = topic;
+    final shuffled = [..._topics[topic]!]..shuffle();
+    _words = shuffled.take(_roundSize).toList();
+    _practiceIndex = 0;
+    _prepareQuestion();
+  }
+
+  void _prepareQuestion() {
+    final current = _words[_practiceIndex];
+    final distractors =
+        _topics[_topic]!.where((word) => word != current).toList()..shuffle();
+    _options = [current, ...distractors.take(3)]..shuffle();
+    _selectedOption = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return FigmaScaffold(
       appBar: AppBar(title: Text(context.tr("Từ vựng học thuật & Luyện tập"))),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          FigmaHeroBanner(
-            badge: 'Academic English',
-            title: context.tr("Bộ từ vựng tiếng Anh chuyên ngành"),
-            subtitle: context.tr(
-              "Chọn nghĩa tiếng Việt phù hợp nhất cho từ vựng dưới đây.",
-            ),
-          ),
-          const SizedBox(height: 16),
-          FigmaSectionCard(
-            badge: context.tr("Luyện từ vựng ({0}/{1})", [
-              _practiceIndex + 1,
-              vocabList.length,
-            ]),
-            badgeColor: AppTheme.accentTeal,
-            title: '${current.word}  ${current.phonetic}',
-            subtitle: context.tr("Ví dụ: \"{0}\"", [current.example]),
-          ),
-          const SizedBox(height: 14),
-          ...List.generate(current.options.length, (i) {
-            final isPicked = _selectedOption == i;
-            final isRight = i == current.correctIndex;
-            Color border = AppTheme.borderOf(context);
-            if (_selectedOption != null) {
-              if (isRight) border = AppTheme.accentTeal;
-              if (isPicked && !isRight) border = AppTheme.accentRose;
-            }
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: FigmaSectionCard(
-                badge: String.fromCharCode(65 + i),
-                badgeColor: border == AppTheme.borderOf(context)
-                    ? AppTheme.primaryPurple
-                    : border,
-                title: current.options[i],
-                subtitle: _selectedOption != null && isRight
-                    ? context.tr("Đáp án chính xác!")
-                    : context.tr("Chạm để chọn đáp án"),
-                borderColor: border,
-                onTap: () => setState(() => _selectedOption = i),
+      body: FutureBuilder<void>(
+        future: _loading,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(context.tr('Không tải được bộ từ vựng.')),
+                  TextButton(
+                    onPressed: () => setState(
+                      () => _loading = _loadVocabulary(_assetBundle!),
+                    ),
+                    child: Text(context.tr('Thử lại')),
+                  ),
+                ],
               ),
             );
-          }),
-          const SizedBox(height: 14),
-          FigmaPrimaryButton(
-            label: context.tr("Từ tiếp theo"),
-            onPressed: () {
-              setState(() {
-                _selectedOption = null;
-                _practiceIndex = (_practiceIndex + 1) % vocabList.length;
-              });
-            },
-          ),
-        ],
+          }
+          return _buildPractice(context);
+        },
       ),
+    );
+  }
+
+  Widget _buildPractice(BuildContext context) {
+    final current = _words[_practiceIndex];
+    final lastWord = _practiceIndex == _words.length - 1;
+
+    return ListView(
+      controller: _scrollController,
+      padding: const EdgeInsets.all(20),
+      children: [
+        FigmaHeroBanner(
+          badge: 'Academic English',
+          title: context.tr("Bộ từ vựng tiếng Anh chuyên ngành"),
+          subtitle: context.tr(
+            "Chọn nghĩa tiếng Việt phù hợp nhất cho từ vựng dưới đây.",
+          ),
+        ),
+        const SizedBox(height: 16),
+        DropdownButtonFormField<String>(
+          initialValue: _topic,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: context.tr('Chủ đề từ vựng')),
+          items: [
+            for (final topic in _topics.keys)
+              DropdownMenuItem(value: topic, child: Text(context.tr(topic))),
+          ],
+          onChanged: (topic) {
+            if (topic == null || topic == _topic) return;
+            setState(() => _startRound(topic));
+          },
+        ),
+        const SizedBox(height: 16),
+        FigmaSectionCard(
+          badge: context.tr("Luyện từ vựng ({0}/{1})", [
+            _practiceIndex + 1,
+            _words.length,
+          ]),
+          badgeColor: AppTheme.accentTeal,
+          title: '${current.word}  ${current.phonetic}',
+          subtitle: context.tr("Ví dụ: \"{0}\"", [current.example]),
+        ),
+        const SizedBox(height: 14),
+        ...List.generate(_options.length, (i) {
+          final isPicked = _selectedOption == i;
+          final isRight = _options[i] == current;
+          Color border = AppTheme.borderOf(context);
+          if (_selectedOption != null) {
+            if (isRight) border = AppTheme.accentTeal;
+            if (isPicked && !isRight) border = AppTheme.accentRose;
+          }
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: FigmaSectionCard(
+              badge: String.fromCharCode(65 + i),
+              badgeColor: border == AppTheme.borderOf(context)
+                  ? AppTheme.primaryPurple
+                  : border,
+              title: _options[i].meaning,
+              subtitle: _selectedOption != null && isRight
+                  ? context.tr("Đáp án chính xác!")
+                  : context.tr("Chạm để chọn đáp án"),
+              borderColor: border,
+              onTap: () => setState(() => _selectedOption = i),
+            ),
+          );
+        }),
+        const SizedBox(height: 14),
+        FigmaPrimaryButton(
+          label: context.tr(lastWord ? 'Luyện lượt mới' : 'Từ tiếp theo'),
+          onPressed: () {
+            setState(() {
+              if (lastWord) {
+                _startRound(_topic);
+              } else {
+                _practiceIndex++;
+                _prepareQuestion();
+              }
+            });
+            _scrollController.jumpTo(0);
+          },
+        ),
+      ],
     );
   }
 }

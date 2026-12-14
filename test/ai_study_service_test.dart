@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studymate_ai/core/router/app_router.dart';
 import 'package:studymate_ai/data/local/study_database.dart';
 import 'package:studymate_ai/data/providers/study_providers.dart';
@@ -227,6 +228,8 @@ void main() {
   testWidgets('AiSummaryScreen và AiTutorChatScreen hiển thị kết quả từ AiStudyService', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
     final db = StudyDatabase(NativeDatabase.memory());
 
     final mockClient = MockClient((request) async {
@@ -257,6 +260,7 @@ void main() {
         overrides: [
           studyDatabaseProvider.overrideWithValue(db),
           aiStudyServiceProvider.overrideWithValue(service),
+          studyPreferencesProvider.overrideWithValue(preferences),
         ],
         child: const MaterialApp(home: AiSummaryScreen()),
       ),
@@ -273,6 +277,7 @@ void main() {
         overrides: [
           studyDatabaseProvider.overrideWithValue(db),
           aiStudyServiceProvider.overrideWithValue(service),
+          studyPreferencesProvider.overrideWithValue(preferences),
         ],
         child: const MaterialApp(home: AiTutorChatScreen()),
       ),
@@ -295,6 +300,8 @@ void main() {
   testWidgets('Chi tiết giải đáp mở câu trả lời mới nhất cùng ghi chú', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
     const firstQuestion = 'Giải thích trọng tâm bài này';
     const secondQuestion = 'Cho ví dụ minh họa dễ hiểu';
     const firstReply = 'Giải thích từ Gemini.';
@@ -324,14 +331,15 @@ void main() {
         overrides: [
           localNotesProvider.overrideWith((ref) => Stream.value([sampleNote])),
           aiStudyServiceProvider.overrideWithValue(service),
+          studyPreferencesProvider.overrideWithValue(preferences),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
     );
     await tester.pumpAndSettle();
 
-    final detailButton = find.widgetWithText(TextButton, 'Chi tiết giải đáp');
-    expect(tester.widget<TextButton>(detailButton).onPressed, isNull);
+    final detailButton = find.byTooltip('Chi tiết giải đáp');
+    expect(detailButton, findsNothing);
 
     await tester.tap(find.byType(DropdownButtonFormField<String?>));
     await tester.pumpAndSettle();

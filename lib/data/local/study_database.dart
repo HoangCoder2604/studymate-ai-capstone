@@ -264,7 +264,18 @@ class StudyDatabase extends _$StudyDatabase {
           await migrator.createTable(localStudySessions);
           await _insertStudyScheduleSeed(this);
         }
-        if (_tracksChanges) await _createSyncTriggers(this);
+        if (_tracksChanges) {
+          await _createSyncTriggers(this);
+          // Queue existing plans before the first cloud reconciliation.
+          if (from == 10 || from == 11) {
+            await customStatement('UPDATE local_study_tasks SET title = title');
+          }
+          if (from == 11) {
+            await customStatement(
+              'UPDATE local_study_sessions SET title = title',
+            );
+          }
+        }
       });
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),

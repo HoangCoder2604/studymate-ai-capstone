@@ -258,17 +258,20 @@ class VocabItem {
   final String phonetic;
   final String meaning;
   final String example;
-  final List<String> options;
-  final int correctIndex;
 
   VocabItem({
     required this.word,
     required this.phonetic,
     required this.meaning,
     required this.example,
-    required this.options,
-    required this.correctIndex,
   });
+
+  factory VocabItem.fromJson(Map<String, dynamic> json) => VocabItem(
+    word: (json['word'] as String).trim(),
+    phonetic: json['phonetic'] as String,
+    meaning: (json['meaning'] as String).trim(),
+    example: json['example'] as String,
+  );
 }
 
 class AppNotificationItem {

@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/figma_scaffold.dart';
-import '../../data/providers/study_providers.dart';
 import '../../data/repositories/study_repository.dart';
 import '../../domain/models/study_models.dart';
 
@@ -156,44 +155,6 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     );
   }
 
-  Future<void> _autoGenerateFlashcardsFromQuiz(
-    SavedQuiz quiz,
-    QuizResultModel result,
-  ) async {
-    final notifier = ref.read(flashcardsProvider.notifier);
-    final existingFronts = ref
-        .read(flashcardsProvider)
-        .map((c) => c.front.trim().toLowerCase())
-        .toSet();
-
-    final wrongQuestions = <QuestionModel>[];
-    for (int i = 0; i < quiz.questions.length; i++) {
-      final q = quiz.questions[i];
-      if (result.userAnswers[i] != q.correctIndex) {
-        wrongQuestions.add(q);
-      }
-    }
-    final targetQuestions =
-        wrongQuestions.isNotEmpty ? wrongQuestions : quiz.questions;
-
-    for (final q in targetQuestions) {
-      final front = q.questionText.trim();
-      if (front.isEmpty || existingFronts.contains(front.toLowerCase())) {
-        continue;
-      }
-      final correctOpt = (q.correctIndex >= 0 && q.correctIndex < q.options.length)
-          ? q.options[q.correctIndex]
-          : '';
-      final back = 'Đáp án đúng: $correctOpt';
-      final example = q.explanation.trim().isNotEmpty
-          ? 'Giải thích: ${q.explanation.trim()}'
-          : 'Ôn tập từ bài trắc nghiệm: ${quiz.title}';
-
-      await notifier.addFlashcard(quiz.title, front, back, example);
-      existingFronts.add(front.toLowerCase());
-    }
-  }
-
   Future<void> _finish() async {
     if (_saving) return;
     final quiz = widget.quiz;
@@ -214,8 +175,9 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
       userAnswers: Map.from(_answers),
     );
     try {
-      await ref.read(studyRepositoryProvider).saveAttempt(quiz.id, result);
-      await _autoGenerateFlashcardsFromQuiz(quiz, result);
+      await ref
+          .read(studyRepositoryProvider)
+          .saveAttemptWithReviewFlashcards(quiz.id, result);
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -370,40 +332,18 @@ class _QuizResultScreenState extends ConsumerState<QuizResultScreen> {
     if (_preparingCards) return;
     setState(() => _preparingCards = true);
     try {
-      final result = widget.result;
-      final notifier = ref.read(flashcardsProvider.notifier);
-      final existingFronts = ref
-          .read(flashcardsProvider)
-          .map((c) => c.front.trim().toLowerCase())
-          .toSet();
-
-      final wrongQuestions = <QuestionModel>[];
-      for (int i = 0; i < result.questions.length; i++) {
-        final q = result.questions[i];
-        if (result.userAnswers[i] != q.correctIndex) {
-          wrongQuestions.add(q);
-        }
+      await ref
+          .read(studyRepositoryProvider)
+          .addQuizReviewFlashcards(widget.result);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.tr('Không lưu được thẻ. Hãy thử lại.')),
+          ),
+        );
       }
-      final targetQuestions =
-          wrongQuestions.isNotEmpty ? wrongQuestions : result.questions;
-
-      for (final q in targetQuestions) {
-        final front = q.questionText.trim();
-        if (front.isEmpty || existingFronts.contains(front.toLowerCase())) {
-          continue;
-        }
-        final correctOpt =
-            (q.correctIndex >= 0 && q.correctIndex < q.options.length)
-                ? q.options[q.correctIndex]
-                : '';
-        final back = 'Đáp án đúng: $correctOpt';
-        final example = q.explanation.trim().isNotEmpty
-            ? 'Giải thích: ${q.explanation.trim()}'
-            : 'Ôn tập từ bài trắc nghiệm: ${result.quizTitle}';
-
-        await notifier.addFlashcard(result.quizTitle, front, back, example);
-        existingFronts.add(front.toLowerCase());
-      }
+      return;
     } finally {
       if (mounted) {
         setState(() => _preparingCards = false);

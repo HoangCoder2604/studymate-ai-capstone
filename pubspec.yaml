@@ -46,6 +46,7 @@ flutter:
   assets:
     - assets/icon/app_icon.png
     - assets/fonts/OFL-PlusJakartaSans.txt
+    - assets/vocabulary.json
   fonts:
     - family: Plus Jakarta Sans
       fonts:

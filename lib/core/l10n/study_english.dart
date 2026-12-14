@@ -175,11 +175,13 @@ const studyEnglish = <String, String>{
   "Mở đồng hồ tập trung Pomodoro": "Open the Pomodoro timer",
   "Tổng kết phiên học": "Focus session summary",
   "Hoàn thành phiên tập trung! 🎉": "Focus session completed! 🎉",
-  "Bạn đã giữ tập trung sâu 25 phút (+50 điểm kinh nghiệm).":
-      "You stayed focused for 25 minutes (+50 XP).",
+  "Thời gian tập trung thực tế: {0}": "Time focused: {0}",
   "Tiếp tục làm Quiz kiểm tra": "Continue to a quiz",
   "Đồng hồ tập trung": "Focus timer",
-  "Tập trung sâu 25 phút": "Focus for 25 minutes",
+  "Tập trung sâu {0} phút": "Focus for {0} minutes",
+  "Chỉnh thời lượng": "Edit duration",
+  "Số phút": "Minutes",
+  "Nhập số phút từ 1 đến {0}.": "Enter a number of minutes from 1 to {0}.",
   "Tạm gác xao nhãng để hoàn thành mục tiêu học tập.":
       "Set distractions aside and work toward your study goal.",
   "Hoàn thành sớm": "Finish early",
@@ -395,10 +397,16 @@ const studyEnglish = <String, String>{
   "Chọn nghĩa tiếng Việt phù hợp nhất cho từ vựng dưới đây.":
       "Choose the best Vietnamese meaning for the word below.",
   "Luyện từ vựng ({0}/{1})": "Vocabulary practice ({0}/{1})",
+  "Chủ đề từ vựng": "Vocabulary topic",
+  "Tiếng Anh học thuật": "Academic English",
+  "Công nghệ thông tin": "Information technology",
+  "Nghiên cứu và số liệu": "Research and data",
+  "Không tải được bộ từ vựng.": "Could not load vocabulary.",
   "Ví dụ: \"{0}\"": "Example: “{0}”",
   "Đáp án chính xác!": "Correct!",
   "Chạm để chọn đáp án": "Tap an answer",
   "Từ tiếp theo": "Next word",
+  "Luyện lượt mới": "Start a new round",
   "Nếu địa chỉ này có tài khoản, hãy kiểm tra email để đặt lại mật khẩu.":
       "If an account exists for this address, check your email for the password reset link.",
   "Cần kết nối mạng để đăng nhập, đăng ký hoặc đặt lại mật khẩu.":
@@ -597,8 +605,7 @@ const studyEnglish = <String, String>{
       "The file exceeds the 10 MB size limit.",
   "Không đọc được nội dung file Word (.docx).":
       "Could not read the Word (.docx) file content.",
-  "Không đọc được dữ liệu file đã chọn.":
-      "Could not read the selected file.",
+  "Không đọc được dữ liệu file đã chọn.": "Could not read the selected file.",
   "Không trích xuất được chữ từ file PDF này (có thể là PDF dạng ảnh scan hoặc bị mã hóa). Hãy thử file .txt, .md, .docx hoặc PDF có lớp chữ.":
       "No readable text was found in this PDF (it may be scanned or encrypted). Try a .txt, .md, .docx, or text-based PDF.",
 };

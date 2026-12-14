@@ -5,12 +5,61 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studymate_ai/core/router/app_router.dart';
+import 'package:studymate_ai/core/theme/app_theme.dart';
 import 'package:studymate_ai/core/widgets/figma_scaffold.dart';
 import 'package:studymate_ai/data/local/study_database.dart';
+import 'package:studymate_ai/data/providers/study_providers.dart';
 import 'package:studymate_ai/data/repositories/study_repository.dart';
+import 'package:studymate_ai/domain/models/study_models.dart';
+import 'package:studymate_ai/features/subjects/notes_screens.dart';
 import 'package:studymate_ai/main.dart';
 
 void main() {
+  testWidgets('Nút AI Summary có màu chữ phù hợp ở cả hai giao diện', (
+    tester,
+  ) async {
+    final note = NoteModel(
+      id: 'summary-theme-test',
+      subjectId: 'py',
+      subjectName: 'Lập trình Python',
+      title: 'Ghi chú mẫu',
+      content: 'Vòng lặp for duyệt qua các phần tử.',
+      keyTakeaway: 'Vòng lặp for',
+      updatedAt: DateTime(2026, 1, 1),
+    );
+
+    for (final (theme, background, foreground) in [
+      (AppTheme.lightTheme, AppTheme.cardLight, AppTheme.textPrimaryLight),
+      (AppTheme.darkTheme, AppTheme.cardDark, AppTheme.textPrimary),
+    ]) {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localNotesProvider.overrideWith((ref) => Stream.value([note])),
+            noteResolutionsProvider.overrideWith((ref) => Stream.value([])),
+            noteImagesProvider.overrideWith((ref, noteId) => Stream.value([])),
+          ],
+          child: MaterialApp(
+            theme: theme,
+            home: NoteDetailScreen(note: note),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final summaryButton = find.widgetWithText(
+        ElevatedButton,
+        'Tóm tắt bằng AI Study Summary',
+      );
+      await tester.scrollUntilVisible(summaryButton, 200);
+      final button = tester.widget<ElevatedButton>(summaryButton);
+      expect(button.style?.backgroundColor?.resolve({}), background);
+      expect(button.style?.foregroundColor?.resolve({}), foreground);
+    }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('Môn học và ghi chú vẫn còn sau khi mở lại app offline', (
     tester,
   ) async {
@@ -164,6 +213,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<List<LocalFlashcard>> reviewCards() {
+      final db = database!;
+      return (db.select(
+            db.localFlashcards,
+          )..where((card) => card.deckName.equals('Vòng lặp và câu điều kiện')))
+          .get();
+    }
+
     await openApp('/profile');
     appRouter.go('/subject-detail/py');
     await tester.pumpAndSettle();
@@ -200,6 +257,9 @@ void main() {
       );
     }
     expect(find.text('100% — 5/5 câu đúng'), findsOneWidget);
+    final savedCards = await reviewCards();
+    expect(savedCards, hasLength(5));
+    expect(savedCards.map((card) => card.front).toSet(), hasLength(5));
     appRouter.go('/subject-detail/py');
     await tester.pumpAndSettle();
     expect(find.text('100%'), findsOneWidget);
@@ -209,6 +269,12 @@ void main() {
     await tap(find.textContaining('Điểm số: 5/5'));
     expect(find.text('100% — 5/5 câu đúng'), findsOneWidget);
     expect(find.textContaining('Giải thích:'), findsWidgets);
+    await tap(find.text('Ôn tập Flashcard'));
+    expect(find.text('5 thẻ • Vòng lặp và câu điều kiện'), findsOneWidget);
+    expect(
+      (await reviewCards()).map((card) => card.id),
+      unorderedEquals(savedCards.map((card) => card.id)),
+    );
     appRouter.go('/subject-detail/py');
     await tester.pumpAndSettle();
     expect(find.text('100%'), findsOneWidget);

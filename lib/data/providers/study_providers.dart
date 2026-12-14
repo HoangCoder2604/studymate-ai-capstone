@@ -874,46 +874,4 @@ class AiStudyService {
     ];
     return List.generate(count, (i) => base[i % base.length]);
   }
-
-  static List<VocabItem> getAcademicVocab() => [
-    VocabItem(
-      word: 'Prerequisite',
-      phonetic: '/ˌpriːˈrekwɪzɪt/',
-      meaning: 'Điều kiện tiên quyết, kiến thức nền tảng bắt buộc',
-      example: 'Data structures is a prerequisite for advanced algorithms.',
-      options: [
-        'Điều kiện tiên quyết',
-        'Kết quả cuối cùng',
-        'Sự trùng lặp dữ liệu',
-        'Giao diện người dùng',
-      ],
-      correctIndex: 0,
-    ),
-    VocabItem(
-      word: 'Immutable',
-      phonetic: '/ɪˈmjuːtəbl/',
-      meaning: 'Bất biến, không thể thay đổi trạng thái sau khi khởi tạo',
-      example: 'In Python, a tuple is an immutable sequence type.',
-      options: [
-        'Có thể mở rộng',
-        'Bất biến, không thể sửa đổi',
-        'Chạy song song đa luồng',
-        'Tự động đồng bộ hóa',
-      ],
-      correctIndex: 1,
-    ),
-    VocabItem(
-      word: 'Heuristic',
-      phonetic: '/hjʊˈrɪstɪk/',
-      meaning: 'Phương pháp giải quyết vấn đề dựa trên kinh nghiệm thực nghiệm',
-      example: 'A* search uses a heuristic function to guide pathfinding.',
-      options: [
-        'Thuật toán vét cạn',
-        'Hàm ước lượng kinh nghiệm',
-        'Cơ sở dữ liệu quan hệ',
-        'Lỗi tràn bộ nhớ',
-      ],
-      correctIndex: 1,
-    ),
-  ];
 }
