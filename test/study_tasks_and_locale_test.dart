@@ -89,6 +89,9 @@ void main() {
     await openApp();
     expect(find.text('Your profile'), findsOneWidget);
     await tapText('Tiếng Việt');
+    expect(preferences.getString('study.language'), 'Tiếng Việt');
+    await tester.drag(find.byType(ListView).first, const Offset(0, 1200));
+    await tester.pumpAndSettle();
     expect(find.text('Hồ sơ cá nhân'), findsOneWidget);
     await tapText('English');
     expect(find.text('App language'), findsOneWidget);
@@ -255,4 +258,59 @@ void main() {
       expect(schedule.first.weekdayMask, 0x07);
     },
   );
+
+  test('Nâng từ phiên bản 11 giữ kế hoạch local khi tải Firestore', () async {
+    final directory = Directory.systemTemp.createTempSync(
+      'studymate_plan_sync_',
+    );
+    final file = File('${directory.path}/study.sqlite');
+    var db = StudyDatabase(NativeDatabase(file), 'account');
+    addTearDown(() async {
+      await db.close();
+      if (file.existsSync()) file.deleteSync();
+      directory.deleteSync();
+    });
+
+    final oldRepository = StudyRepository(db);
+    await oldRepository.addStudyTask('Đọc bài cũ');
+    final task = (await oldRepository.watchStudyTasks().first).single;
+    await oldRepository.setStudyTaskCompleted(task.id, true);
+    await oldRepository.saveStudySession(
+      title: 'Ôn tiếng Anh',
+      weekdayMask: 0x40,
+      startMinute: 1140,
+      endMinute: 1200,
+      details: 'Đọc chương 2',
+    );
+    await db.delete(db.syncChanges).go();
+    await db.customStatement('PRAGMA user_version = 11');
+    await db.close();
+
+    db = StudyDatabase(NativeDatabase(file), 'account');
+    final emptyCloud = {
+      for (final collection in studySyncCollections)
+        collection: <String, Map<String, dynamic>>{},
+    };
+    await db.applyCloudSnapshot(emptyCloud, isCurrentAccount: () => true);
+
+    final repository = StudyRepository(db);
+    final migratedTask = (await repository.watchStudyTasks().first).single;
+    expect(migratedTask.id, task.id);
+    expect(migratedTask.completedAt, isNotNull);
+    expect(
+      (await repository.watchStudySchedule().first).map(
+        (session) => session.title,
+      ),
+      contains('Ôn tiếng Anh'),
+    );
+    final outbox = await db.select(db.syncChanges).get();
+    expect(
+      outbox.where((change) => change.collection == 'studyTasks'),
+      hasLength(1),
+    );
+    expect(
+      outbox.where((change) => change.collection == 'studySessions'),
+      hasLength(3),
+    );
+  });
 }

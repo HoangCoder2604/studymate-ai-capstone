@@ -197,6 +197,7 @@ class NoteDetailScreen extends ConsumerWidget {
           FigmaPrimaryButton(
             label: context.tr("Tóm tắt bằng AI Study Summary"),
             color: AppTheme.cardOf(context),
+            textColor: AppTheme.textPrimaryOf(context),
             onPressed: () => context.push('/ai-summary'),
           ),
         ],

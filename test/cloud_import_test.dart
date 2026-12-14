@@ -70,6 +70,22 @@ void main() {
         'profiles': {
           '1': {'name': 'Quyền', 'goal': 'Ôn Vật lý'},
         },
+        'studyTasks': {
+          't1': {
+            'title': 'Ôn định luật Newton',
+            'created_at': 1780000000,
+            'completed_at': 1780003600,
+          },
+        },
+        'studySessions': {
+          'sunday': {
+            'title': 'Học Vật lý',
+            'weekday_mask': 0x40,
+            'start_minute': 1140,
+            'end_minute': 1200,
+            'details': 'Luyện bài tập',
+          },
+        },
       };
 
       await db.applyCloudSnapshot(snapshot, isCurrentAccount: () => true);
@@ -111,6 +127,14 @@ void main() {
         'Newton',
       );
       expect((await repository.getAttempt('a1'))?.score, 1);
+      final task = (await repository.watchStudyTasks().first).single;
+      expect(task.title, 'Ôn định luật Newton');
+      expect(task.completedAt, isNotNull);
+      final session = (await repository.watchStudySchedule().first).single;
+      expect(session.title, 'Học Vật lý');
+      expect(session.weekdayMask, 0x40);
+      expect(session.startMinute, 1140);
+      expect(session.endMinute, 1200);
       expect(await repository.watchProfile().first, (
         name: 'Quyền',
         goal: 'Ôn trắc nghiệm',

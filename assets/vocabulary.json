@@ -1,0 +1,152 @@
+{
+  "Tiếng Anh học thuật": [
+    {
+      "word": "Prerequisite",
+      "phonetic": "/ˌpriːˈrekwɪzɪt/",
+      "meaning": "Điều kiện tiên quyết",
+      "example": "An introductory statistics course is a prerequisite for this module."
+    },
+    {
+      "word": "Thesis statement",
+      "phonetic": "/ˈθiːsɪs ˈsteɪtmənt/",
+      "meaning": "Câu nêu luận điểm chính",
+      "example": "The thesis statement appears at the end of the introduction."
+    },
+    {
+      "word": "Citation",
+      "phonetic": "/saɪˈteɪʃən/",
+      "meaning": "Trích dẫn nguồn",
+      "example": "Add a citation after each direct quotation."
+    },
+    {
+      "word": "Peer review",
+      "phonetic": "/ˌpɪr rɪˈvjuː/",
+      "meaning": "Phản biện đồng cấp",
+      "example": "The journal sends new articles for peer review before publication."
+    },
+    {
+      "word": "Assignment",
+      "phonetic": "/əˈsaɪnmənt/",
+      "meaning": "Bài tập được giao",
+      "example": "Our first assignment is to compare two journal articles."
+    },
+    {
+      "word": "Outline",
+      "phonetic": "/ˈaʊtlaɪn/",
+      "meaning": "Dàn ý",
+      "example": "I wrote an outline before starting the essay."
+    },
+    {
+      "word": "Deadline",
+      "phonetic": "/ˈdedlaɪn/",
+      "meaning": "Hạn chót",
+      "example": "The deadline for submitting the report is Friday at noon."
+    },
+    {
+      "word": "Seminar",
+      "phonetic": "/ˈsemɪnɑːr/",
+      "meaning": "Buổi thảo luận chuyên đề",
+      "example": "In the seminar, students discussed the methods used in the paper."
+    }
+  ],
+  "Công nghệ thông tin": [
+    {
+      "word": "Immutable",
+      "phonetic": "/ɪˈmjuːtəbəl/",
+      "meaning": "Bất biến, không thể sửa đổi",
+      "example": "In Python, tuple entries cannot be reassigned because tuples are immutable."
+    },
+    {
+      "word": "Heuristic",
+      "phonetic": "/hjʊˈrɪstɪk/",
+      "meaning": "Quy tắc tìm lời giải dựa trên kinh nghiệm hoặc ước lượng",
+      "example": "The search uses a heuristic to estimate how far each node is from the goal."
+    },
+    {
+      "word": "Algorithm",
+      "phonetic": "/ˈælɡərɪðəm/",
+      "meaning": "Thuật toán",
+      "example": "This sorting algorithm compares two elements at a time."
+    },
+    {
+      "word": "Authentication",
+      "phonetic": "/ɔːˌθentɪˈkeɪʃən/",
+      "meaning": "Xác thực danh tính",
+      "example": "The application requires authentication before you can view your notes."
+    },
+    {
+      "word": "Repository",
+      "phonetic": "/rɪˈpɑːzətɔːri/",
+      "meaning": "Kho lưu trữ mã nguồn",
+      "example": "The team keeps its code and tests in the same Git repository."
+    },
+    {
+      "word": "Deployment",
+      "phonetic": "/dɪˈplɔɪmənt/",
+      "meaning": "Quá trình triển khai phần mềm",
+      "example": "After deployment, the team checks that the new version starts correctly."
+    },
+    {
+      "word": "Encryption",
+      "phonetic": "/ɪnˈkrɪpʃən/",
+      "meaning": "Mã hóa dữ liệu",
+      "example": "Encryption helps protect the contents of a backup."
+    },
+    {
+      "word": "Dependency",
+      "phonetic": "/dɪˈpendənsi/",
+      "meaning": "Thư viện hoặc thành phần mà chương trình phụ thuộc vào",
+      "example": "The developer added a dependency for reading PDF files."
+    }
+  ],
+  "Nghiên cứu và số liệu": [
+    {
+      "word": "Hypothesis",
+      "phonetic": "/haɪˈpɑːθəsɪs/",
+      "meaning": "Giả thuyết có thể kiểm chứng",
+      "example": "The experiment tested the hypothesis that sleep improves recall."
+    },
+    {
+      "word": "Dataset",
+      "phonetic": "/ˈdeɪtə set/",
+      "meaning": "Tập dữ liệu",
+      "example": "The dataset contains responses from three universities."
+    },
+    {
+      "word": "Correlation",
+      "phonetic": "/ˌkɔːrəˈleɪʃən/",
+      "meaning": "Mối tương quan",
+      "example": "The researchers found a positive correlation between study time and test scores."
+    },
+    {
+      "word": "Sample size",
+      "phonetic": "/ˈsæmpəl saɪz/",
+      "meaning": "Cỡ mẫu",
+      "example": "The pilot study had a sample size of thirty participants."
+    },
+    {
+      "word": "Outlier",
+      "phonetic": "/ˈaʊtlaɪər/",
+      "meaning": "Giá trị ngoại lai",
+      "example": "One unusually high reading appeared as an outlier on the chart."
+    },
+    {
+      "word": "Variable",
+      "phonetic": "/ˈveriəbəl/",
+      "meaning": "Biến số",
+      "example": "Room temperature was a variable recorded during the experiment."
+    },
+    {
+      "word": "Median",
+      "phonetic": "/ˈmiːdiən/",
+      "meaning": "Trung vị",
+      "example": "The median of two, four, and nine is four."
+    },
+    {
+      "word": "Bias",
+      "phonetic": "/ˈbaɪəs/",
+      "meaning": "Sai lệch có tính hệ thống",
+      "example": "Surveying only early customers could introduce bias into the results."
+    }
+  ]
+}

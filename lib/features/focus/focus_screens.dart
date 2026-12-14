@@ -310,30 +310,97 @@ class PomodoroScreen extends StatefulWidget {
 }
 
 class _PomodoroScreenState extends State<PomodoroScreen> {
-  static const int _initialSeconds = 25 * 60;
-  int _remaining = _initialSeconds;
+  static const _defaultMinutes = 25;
+  static const _maxMinutes = 120;
+  int _durationMinutes = _defaultMinutes;
+  int _remaining = _defaultMinutes * 60;
+  bool _hasStarted = false;
   bool _running = false;
   Timer? _timer;
+
+  Future<void> _editDuration() async {
+    final formKey = GlobalKey<FormState>();
+    var input = _durationMinutes.toString();
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (context) {
+        void submit() {
+          if (formKey.currentState!.validate()) {
+            Navigator.pop(context, int.parse(input.trim(), radix: 10));
+          }
+        }
+
+        return AlertDialog(
+          scrollable: true,
+          title: Text(context.tr('Chỉnh thời lượng')),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              initialValue: input,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(labelText: context.tr('Số phút')),
+              onChanged: (value) => input = value,
+              onFieldSubmitted: (_) => submit(),
+              validator: (value) {
+                final parsed = int.tryParse(value?.trim() ?? '', radix: 10);
+                if (parsed == null || parsed < 1 || parsed > _maxMinutes) {
+                  return context.tr('Nhập số phút từ 1 đến {0}.', [
+                    _maxMinutes,
+                  ]);
+                }
+                return null;
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(context.tr('Hủy')),
+            ),
+            FilledButton(onPressed: submit, child: Text(context.tr('Lưu'))),
+          ],
+        );
+      },
+    );
+    if (!mounted || minutes == null) return;
+    setState(() {
+      _durationMinutes = minutes;
+      _remaining = minutes * 60;
+    });
+  }
 
   void _toggle() {
     if (_running) {
       _timer?.cancel();
       setState(() => _running = false);
-    } else {
-      setState(() => _running = true);
-      _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-        if (_remaining > 0) {
-          setState(() => _remaining--);
-        } else {
-          t.cancel();
-          setState(() => _running = false);
-          _showSessionSummary();
-        }
-      });
+      return;
     }
+
+    setState(() {
+      _hasStarted = true;
+      _running = true;
+    });
+    final startingSeconds = _remaining;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      final remaining = startingSeconds - timer.tick;
+      if (remaining <= 0) {
+        _finishSession(completed: true);
+      } else {
+        setState(() => _remaining = remaining);
+      }
+    });
   }
 
-  void _showSessionSummary() {
+  void _finishSession({bool completed = false}) {
+    final plannedSeconds = _durationMinutes * 60;
+    final elapsed = completed ? plannedSeconds : plannedSeconds - _remaining;
+    _timer?.cancel();
+    setState(() {
+      _hasStarted = false;
+      _running = false;
+      _remaining = plannedSeconds;
+    });
     showModalBottomSheet(
       context: context,
       backgroundColor: AppTheme.cardOf(context),
@@ -348,9 +415,9 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
             FigmaHeroBanner(
               badge: context.tr("Tổng kết phiên học"),
               title: context.tr("Hoàn thành phiên tập trung! 🎉"),
-              subtitle: context.tr(
-                "Bạn đã giữ tập trung sâu 25 phút (+50 điểm kinh nghiệm).",
-              ),
+              subtitle: context.tr('Thời gian tập trung thực tế: {0}', [
+                _formatTime(elapsed),
+              ]),
             ),
             const SizedBox(height: 18),
             FigmaPrimaryButton(
@@ -366,9 +433,9 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
     );
   }
 
-  String get _timeText {
-    final m = (_remaining ~/ 60).toString().padLeft(2, '0');
-    final s = (_remaining % 60).toString().padLeft(2, '0');
+  String _formatTime(int seconds) {
+    final m = (seconds ~/ 60).toString().padLeft(2, '0');
+    final s = (seconds % 60).toString().padLeft(2, '0');
     return '$m:$s';
   }
 
@@ -389,7 +456,7 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
           children: [
             FigmaHeroBanner(
               badge: 'Pomodoro Mode',
-              title: context.tr("Tập trung sâu 25 phút"),
+              title: context.tr('Tập trung sâu {0} phút', [_durationMinutes]),
               subtitle: context.tr(
                 "Tạm gác xao nhãng để hoàn thành mục tiêu học tập.",
               ),
@@ -406,7 +473,7 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
               ),
               child: Center(
                 child: Text(
-                  _timeText,
+                  _formatTime(_remaining),
                   style: const TextStyle(
                     fontSize: 44,
                     fontWeight: FontWeight.w800,
@@ -415,6 +482,12 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _hasStarted ? null : _editDuration,
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(context.tr('Chỉnh thời lượng')),
+            ),
             const Spacer(),
             Row(
               children: [
@@ -422,15 +495,18 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
                   child: FigmaPrimaryButton(
                     label: context.tr("Hoàn thành sớm"),
                     color: AppTheme.cardOf(context),
-                    onPressed: _showSessionSummary,
+                    textColor: AppTheme.textPrimaryOf(context),
+                    onPressed: _finishSession,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: FigmaPrimaryButton(
-                    label: _running
-                        ? context.tr("Tạm dừng")
-                        : context.tr("Bắt đầu phiên"),
+                    label: context.tr(
+                      _running
+                          ? 'Tạm dừng'
+                          : (_hasStarted ? 'Tiếp tục' : 'Bắt đầu phiên'),
+                    ),
                     color: AppTheme.accentBlue,
                     onPressed: _toggle,
                   ),

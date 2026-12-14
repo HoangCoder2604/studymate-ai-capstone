@@ -248,6 +248,56 @@ class StudyRepository {
         );
   }
 
+  Future<void> saveAttemptWithReviewFlashcards(
+    String quizId,
+    QuizResultModel result,
+  ) {
+    return _database.transaction(() async {
+      await saveAttempt(quizId, result);
+      await _addMissingQuizReviewFlashcards(result);
+    });
+  }
+
+  Future<void> addQuizReviewFlashcards(QuizResultModel result) {
+    return _database.transaction(() => _addMissingQuizReviewFlashcards(result));
+  }
+
+  Future<void> _addMissingQuizReviewFlashcards(QuizResultModel result) async {
+    final flashcards = _database.localFlashcards;
+    final frontQuery = _database.selectOnly(flashcards)
+      ..addColumns([flashcards.front]);
+    final existingFronts = (await frontQuery.get())
+        .map((row) => row.read(flashcards.front)!.trim().toLowerCase())
+        .toSet();
+
+    final questions = result.questions;
+    final wrongQuestions = [
+      for (final (index, question) in questions.indexed)
+        if (result.userAnswers[index] != question.correctIndex) question,
+    ];
+
+    for (final question
+        in wrongQuestions.isEmpty ? questions : wrongQuestions) {
+      final front = question.questionText.trim();
+      if (front.isEmpty || !existingFronts.add(front.toLowerCase())) continue;
+      final correctIndex = question.correctIndex;
+      final correctOption =
+          correctIndex >= 0 && correctIndex < question.options.length
+          ? question.options[correctIndex]
+          : '';
+      final explanation = question.explanation.trim();
+
+      await addFlashcard(
+        deckName: result.quizTitle,
+        front: front,
+        back: 'Đáp án đúng: $correctOption',
+        example: explanation.isEmpty
+            ? 'Ôn tập từ bài trắc nghiệm: ${result.quizTitle}'
+            : 'Giải thích: $explanation',
+      );
+    }
+  }
+
   JoinedSelectStatement _attemptsWithQuiz() {
     final attempts = _database.localQuizAttempts;
     final quizzes = _database.localQuizzes;
